@@ -581,8 +581,9 @@
                 return;
             }
             falta.textContent = '';
-            const codigo = registraPedido(pr, nome, fone);
-            window.open(`https://wa.me/${WHATS}?text=${encodeURIComponent(mensagem(Projeto.ler(), codigo))}`, '_blank', 'noopener');
+            const itens = itensDoPedido(pr);
+            const codigo = registraPedido(pr, nome, fone, itens);
+            window.open(`https://wa.me/${WHATS}?text=${encodeURIComponent(mensagem(Projeto.ler(), codigo, linkMontador(codigo, itens)))}`, '_blank', 'noopener');
         });
         document.getElementById('pdf').addEventListener('click', () => window.print());
         document.getElementById('limpar').addEventListener('click', () => {
@@ -597,15 +598,45 @@
         return /^\d{10,11}$/.test(d) ? d : '';
     }
 
-    // Grava o pedido no banco de dados para a equipe abrir no Montador. O WhatsApp abre de qualquer jeito:
-    // se a gravação falhar, a mensagem continua chegando. Toque duplo (mesmo pedido em até 2 minutos) não grava duas vezes;
-    // depois disso o mesmo pedido é gravado de novo (pode ter sido apagado ou atendido no Montador).
-    function registraPedido(pr, nome, fone) {
+    // Itens do pedido, do jeito que vão para o banco de dados e para o link do Montador
+    function itensDoPedido(pr) {
         const itens = [];
         pr.ambientes.filter(a => a.itens.length).forEach(a => a.itens.forEach(it => {
             const p = porId[it.pid]; if (!p) return;
             itens.push({ amb: a.nome, pid: p.id, modelo: p.code, linha: p.line, nome: titulo(p), qtd: it.qtd, ...it.conf });
         }));
+        return itens;
+    }
+
+    // Link para a equipe abrir este pedido no Montador (área restrita) mesmo se o banco de dados estiver fora do ar.
+    // Leva só o nº do pedido e os itens: nada de nome nem telefone do cliente. Quem lê é o Montador (lerLinkPedido).
+    // Formato (texto em base64): 1ª linha "1 <tab> nº <tab> ambientes…"; depois um item por linha, campos separados por <tab>:
+    // código, marca da descrição, linha, estrutura, revestimento, cor, encosto, cor do encosto, quantidade, nº do ambiente, modelo, nome.
+    const marcaDesc = s => { s = norm(s); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
+    function linkMontador(codigo, itens) {
+        try {
+            if (!itens.length) return '';
+            const limpo = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+            const corDoTexto = t => (String(t || '').match(/\(([^()]+)\)\s*$/) || [])[1] || t;   // pedidos guardados antes dos códigos: "Nome (código)"
+            const ambs = [...new Set(itens.map(i => limpo(i.amb).slice(0, 40)))];
+            const linhas = [['1', codigo, ...ambs].join('\t')];
+            itens.forEach(i => {
+                const c = [i.codigo, i.descricao ? marcaDesc(i.descricao) : '', i.linha, i.estrutura,
+                    i.revK || i.revest, i.corC || corDoTexto(i.cor), i.encK || i.encosto, i.encCorC || corDoTexto(i.encostoCor),
+                    i.qtd, ambs.indexOf(limpo(i.amb).slice(0, 40))];
+                if (!i.descricao) c.push(i.modelo, i.nome);   // o cliente não escolheu a configuração: vai o modelo
+                linhas.push(c.map(limpo).join('\t'));
+            });
+            let bin = ''; new TextEncoder().encode(linhas.join('\n')).forEach(b => { bin += String.fromCharCode(b); });
+            const link = 'https://assistecrb.net/pedidos/#p=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+            return link.length <= 4000 ? link : '';   // pedido grande demais para um link: vai só o texto
+        } catch { return ''; }
+    }
+
+    // Grava o pedido no banco de dados para a equipe abrir no Montador. O WhatsApp abre de qualquer jeito:
+    // se a gravação falhar, a mensagem continua chegando. Toque duplo (mesmo pedido em até 2 minutos) não grava duas vezes;
+    // depois disso o mesmo pedido é gravado de novo (pode ter sido apagado ou atendido no Montador).
+    function registraPedido(pr, nome, fone, itens) {
         const assinatura = JSON.stringify([nome, fone, itens]);
         if (pr.enviado && pr.enviado.assinatura === assinatura && Date.now() - (pr.enviado.em || 0) < 120000) return pr.enviado.codigo;
         const sorteio = crypto.getRandomValues(new Uint32Array(2));
@@ -621,7 +652,7 @@
         return codigo;
     }
 
-    function mensagem(pr, codigo) {
+    function mensagem(pr, codigo, link) {
         const c = pr.cliente, l = ['*Pedido para orçamento — Assistec*' + (codigo ? ` (nº ${codigo})` : '')];
         if (c.nome || c.telefone) l.push([c.nome, c.telefone].filter(Boolean).join(' · '));
         pr.ambientes.filter(a => a.itens.length).forEach(a => {
@@ -634,6 +665,7 @@
             });
         });
         l.push('', `Total: ${Projeto.total(pr)} peças · enviado pelo site assistecrb.net`);
+        if (link) l.push('', 'Link interno da Assistec (abre este pedido no nosso sistema):', link);
         return l.join('\n');
     }
 

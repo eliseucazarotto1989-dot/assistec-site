@@ -45,6 +45,11 @@ Ao tocar em "Enviar pelo WhatsApp", o site grava nome, telefone e itens (com `co
 No Montador, aba "Pedidos Site": a equipe entra com a conta admin do site, clica em "Montar pedido" e o pedido abre com o nome do cliente (`linhaDoSite`).
 O Montador guarda varios pedidos (um por cliente) no navegador (`pcPedidos`). Nunca pedir mais dados pessoais no site alem de nome e telefone.
 
+A mensagem do WhatsApp leva tambem um link interno (`assistecrb.net/pedidos/#p=...`, feito por `linkMontador` em `showroom.js`):
+so o numero do pedido e os itens, sem nome nem telefone. Abrir o link monta o pedido no Montador (`abrirLinkPedido`) mesmo com o banco fora do ar.
+O banco e o Supabase gratuito, que pausa com pouco uso (aconteceu em novembro/2026). O despertador `.github/workflows/manter-supabase-ativo.yml`
+chama `ping()` a cada 4 horas, e cada chamada grava a hora na tabela `despertador`. Se pausar, so o dono da conta religa no painel ("Resume project").
+
 ### Catalogo fiel (regra)
 O catalogo oficial e o Montador de Pedidos (pasta `CAVALETTI CATALOGO NOVO`). O site nunca e editado produto a produto:
 quando o catalogo mudar, rode `python ferramentas/gerar_catalogo.py` e depois `python ferramentas/conferir_site.py`.
