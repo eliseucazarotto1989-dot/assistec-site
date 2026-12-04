@@ -1,12 +1,22 @@
-# Mantém o Supabase (plano gratuito) acordado: ele pausa o projeto depois de uns dias sem uso.
-# A cada 3 dias chama a função ping(), que só devolve a hora (não lê nem grava dados).
+# Mantém o Supabase (plano gratuito) acordado: ele pausa o projeto depois de uma semana de pouco uso.
+# Em novembro/2026 o banco foi pausado mesmo com uma chamada a cada 3 dias, e o site ficou sem gravar pedidos.
+# Agora a função ping() é chamada a cada 4 horas e cada chamada GRAVA a hora no banco (uso de verdade),
+# sem ler nem alterar dado de cliente (ver ferramentas/pedidos_site.sql).
 # A chave abaixo é a pública (a mesma que está no showroom.js).
 name: Manter Supabase ativo
 
 on:
   schedule:
-    - cron: '17 11 */3 * *'
+    - cron: '17 */4 * * *'
   workflow_dispatch:
+  # roda também quando este arquivo muda, para conferir na hora se continua funcionando
+  push:
+    branches: [main]
+    paths: ['.github/workflows/manter-supabase-ativo.yml']
+
+permissions:
+  contents: read
+  actions: write      # só para o passo que mantém este despertador ligado no GitHub
 
 jobs:
   ping:
@@ -18,5 +28,20 @@ jobs:
           SB_URL: https://lhnlwlelabgdgdhozhpe.supabase.co
           SB_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxobmx3bGVsYWJnZGdkaG96aHBlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMzNTc1NDUsImV4cCI6MjA4ODkzMzU0NX0.K0IWRdkpFyY_zbIzoBNSgJK8wPUO_DqEUam7U35lDC0
         run: |
-          curl -fsS --retry 3 --retry-delay 20 -X POST "$SB_URL/rest/v1/rpc/ping" \
-            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H "Content-Type: application/json" -d '{}'
+          R=$(curl -fsS --retry 3 --retry-delay 20 -X POST "$SB_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SB_KEY" -H "Authorization: Bearer $SB_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "Resposta do banco: $R"
+          # a resposta certa é a hora gravada, entre aspas (ex.: "2026-12-04T20:06:29+00:00")
+          case "$R" in
+            \"20*) echo "Banco acordado e hora gravada." ;;
+            *) echo "O banco respondeu, mas não gravou a hora."; exit 1 ;;
+          esac
+
+      # O GitHub desliga tarefas agendadas de repositórios sem alterações por 60 dias.
+      # Reativar a própria tarefa a cada execução renova esse prazo.
+      - name: Manter este despertador ligado no GitHub
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/manter-supabase-ativo.yml/enable"

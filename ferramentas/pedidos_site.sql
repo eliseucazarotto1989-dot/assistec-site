@@ -49,9 +49,22 @@ create policy "equipe apaga pedidos" on public.pedidos_site
 
 create index if not exists pedidos_site_criado_em on public.pedidos_site (criado_em desc);
 
--- "despertador": o GitHub chama esta função a cada 3 dias (.github/workflows/manter-supabase-ativo.yml)
--- para o projeto gratuito não ser pausado por falta de uso. Não lê nem grava nenhum dado.
+-- "despertador": o GitHub chama esta função várias vezes por dia (.github/workflows/manter-supabase-ativo.yml)
+-- para o projeto gratuito não ser pausado por pouco uso (em novembro/2026 ele foi pausado quando a chamada
+-- era só de leitura, a cada 3 dias). Cada chamada GRAVA a hora numa linha própria, que é uso de verdade do banco.
+-- Não lê nem altera nenhum dado de cliente.
+create table if not exists public.despertador (
+    id      smallint primary key default 1 check (id = 1),
+    ultimo  timestamptz not null default now(),
+    vezes   bigint not null default 0
+);
+insert into public.despertador (id) values (1) on conflict (id) do nothing;
+alter table public.despertador enable row level security;   -- sem política: ninguém lê nem grava direto na tabela
+revoke all on public.despertador from anon, authenticated;
+
 create or replace function public.ping() returns timestamptz
-    language sql stable security invoker set search_path = '' as $$ select now() $$;
+    language sql volatile security definer set search_path = '' as $$
+    update public.despertador set ultimo = now(), vezes = vezes + 1 where id = 1 returning ultimo $$;
 revoke all on function public.ping() from public;
 grant execute on function public.ping() to anon, authenticated;
+notify pgrst, 'reload schema';
