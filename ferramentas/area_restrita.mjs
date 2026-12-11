@@ -32,7 +32,8 @@ const teste = !!opt('--saida');
 function perguntaOculta(texto) {
     return new Promise(res => {
         const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: true });
-        rl._writeToOutput = s => { if (s.includes(texto)) process.stdout.write(s); else if (s === '\r\n' || s === '\n') process.stdout.write(s); else process.stdout.write('*'); };
+        // ao apagar ou corrigir uma letra, a linha inteira é reescrita: vai só a pergunta e os asteriscos, nunca a senha
+        rl._writeToOutput = s => { if (s.includes(texto)) process.stdout.write(texto + '*'.repeat(rl.line.length)); else if (s === '\r\n' || s === '\n') process.stdout.write(s); else process.stdout.write('*'); };
         rl.question(texto, v => { rl.close(); process.stdout.write('\n'); res(v); });
     });
 }

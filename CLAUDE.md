@@ -62,6 +62,16 @@ Para publicar/atualizar: dois cliques em `CAVALETTI CATALOGO NOVO/PUBLICAR MONTA
 (roda `ferramentas/area_restrita.mjs`, pede a senha, gera o arquivo e publica so ele; recusa se o site local estiver diferente do que esta no ar).
 Trocar a senha = rodar de novo com a senha nova. Sem link no menu do site.
 
+### Montador: achar a cadeira do cliente e Dicionario (dez/2026)
+As siglas da Cavaletti sao dificeis e a tabela nao traz legenda. Regra: o nome oficial nunca e trocado (e ele que vai no pedido para a Cavaletti);
+a explicacao em portugues simples so aparece ao lado. No Montador:
+- caixa "Achar a cadeira do cliente" no alto da aba "Montar": cola-se o texto do cliente (etiqueta, nota, mensagem) e ele acha
+  modelo e versao (`acharLinha`), aceitando abreviacoes (POLAI = Polaina, 50NY = Rod. 50 Nylon); o que vem depois de " - " e o revestimento;
+- explicacao embaixo de cada opcao e aba "Dicionario": vem da lista `DIC` (funcao `explica`). Cada entrada diz a origem:
+  'o' = confirmado em material da Cavaletti, 'n' = leitura do proprio nome, 'c' = falta confirmar (aparece com "(?)").
+  Nunca marcar como 'o' o que nao foi conferido em material oficial;
+- explicacoes escritas pela equipe ficam so no navegador (`pcDic`); siglas sem explicacao aparecem listadas no Dicionario.
+
 ### Imagens
 | Arquivo | O que e |
 |---------|---------|
