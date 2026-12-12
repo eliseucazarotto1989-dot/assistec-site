@@ -60,6 +60,7 @@ O Montador de Pedidos (tem a tabela de custo) fica em `pedidos/index.html` **cri
 (PBKDF2-SHA256 1 milhao de iteracoes; senha minima 8 caracteres com letras e numeros + AES-256-GCM; abre no navegador com WebCrypto). Nunca commitar o montador aberto.
 Para publicar/atualizar: dois cliques em `CAVALETTI CATALOGO NOVO/PUBLICAR MONTADOR NA AREA RESTRITA.bat`
 (roda `ferramentas/area_restrita.mjs`, pede a senha, gera o arquivo e publica so ele; recusa se o site local estiver diferente do que esta no ar).
+Se a internet falhar, ele tenta buscar/enviar ate 5 vezes; se o envio falhar depois de gravar, rodar de novo termina o envio (`gitRede`).
 Trocar a senha = rodar de novo com a senha nova. Sem link no menu do site.
 
 ### Montador: achar a cadeira do cliente e Dicionario (dez/2026)

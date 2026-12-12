@@ -44,6 +44,26 @@ function perguntaVisivel(texto) {
 
 function git(...a) { return execFileSync('git', ['-C', SITE, ...a], { encoding: 'utf8' }).trim(); }
 
+// Buscar e enviar dependem da internet, que às vezes falha por um instante: tenta de novo algumas vezes antes de desistir.
+// O erro técnico do git não vai para a tela; só a última linha dele entra na mensagem final, como detalhe.
+const TENTATIVAS = 5, ESPERA_MS = 5000;
+const espera = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function gitRede(oQue, ...a) {
+    for (let i = 1; ; i++) {
+        try { return execFileSync('git', ['-C', SITE, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim(); }
+        catch (e) {
+            if (i >= TENTATIVAS) {
+                const erro = new Error('sem ligação');
+                erro.detalhe = String(e.stderr || e.message || '').trim().split('\n').pop();
+                throw erro;
+            }
+            console.log(`Não consegui ${oQue} (tentativa ${i} de ${TENTATIVAS}). Tentando de novo em ${ESPERA_MS / 1000} segundos…`);
+            espera(ESPERA_MS);
+        }
+    }
+}
+const comDetalhe = e => e.detalhe ? `\n(detalhe: ${e.detalhe})` : '';
+
 async function main() {
     let senha = opt('--senha-env') ? process.env[opt('--senha-env')] : null;
     if (!senha) {
@@ -99,21 +119,33 @@ async function main() {
     if (teste) return;
 
     // publica só este arquivo, e só se o site local estiver igual ao que está no ar
-    git('fetch', '-q', 'origin');
-    const naoPublicado = git('rev-list', '--count', 'origin/main..HEAD');
-    const atrasado = git('rev-list', '--count', 'HEAD..origin/main');
-    if (naoPublicado !== '0' || atrasado !== '0') {
+    const MSG = 'Área restrita: montador atualizado (criptografado)';
+    const arquivos = ['pedidos/index.html', 'equipe/index.html'];
+    try { gitRede('falar com o GitHub', 'fetch', '-q', 'origin'); }
+    catch (e) {
+        throw new Error('Não consegui falar com o GitHub (a internet pode estar falhando). O arquivo foi gerado, mas NÃO publicado.\n'
+            + 'Rode de novo daqui a alguns minutos.' + comDetalhe(e));
+    }
+    const naoPublicado = +git('rev-list', '--count', 'origin/main..HEAD');
+    const atrasado = +git('rev-list', '--count', 'HEAD..origin/main');
+    // um envio que falhou da outra vez deixa esperando só gravações deste publicador: essas podem seguir
+    const soDaqui = () => git('log', '--format=%s', 'origin/main..HEAD').split('\n').filter(Boolean).every(s => s === MSG)
+        && git('diff', '--name-only', 'origin/main..HEAD').split('\n').filter(Boolean).every(a => arquivos.includes(a));
+    if (atrasado || (naoPublicado && !soDaqui())) {
         throw new Error('O site no PC está diferente do que está no ar. O arquivo foi gerado, mas NÃO publicado: peça para publicar.');
     }
     // endereço antigo (assistecrb.net/equipe): vira só um redirecionamento, sem o montador
     writeFileSync(ANTIGO, '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="robots" content="noindex">'
         + '<meta http-equiv="refresh" content="0; url=../pedidos/"><title>Área restrita · Assistec</title></head>'
         + '<body><p>A área restrita mudou para <a href="../pedidos/">assistecrb.net/pedidos</a>.</p></body></html>\n');
-    const arquivos = ['pedidos/index.html', 'equipe/index.html'];
     git('add', ...arquivos);
-    if (!git('diff', '--cached', '--name-only')) { console.log('Nada mudou desde a última publicação.'); return; }
-    git('commit', '-q', '-m', 'Área restrita: montador atualizado (criptografado)', '--', ...arquivos);
-    git('push', '-q', 'origin', 'HEAD:main');
+    if (git('diff', '--cached', '--name-only', '--', ...arquivos)) git('commit', '-q', '-m', MSG, '--', ...arquivos);
+    else if (!naoPublicado) { console.log('Nada mudou desde a última publicação.'); return; }
+    try { gitRede('enviar para o site', 'push', '-q', 'origin', 'HEAD:main'); }
+    catch (e) {
+        throw new Error('O arquivo foi gerado e guardado, mas o envio para o site falhou (a internet pode estar falhando). Ainda NÃO está publicado.\n'
+            + 'Rode de novo daqui a alguns minutos: ele termina o envio.' + comDetalhe(e));
+    }
     try { git('branch', '-f', 'main', 'HEAD'); } catch { /* main é o ramo atual */ }
     console.log('\nPublicado! Em 1 ou 2 minutos estará em https://assistecrb.net/pedidos/');
 }
