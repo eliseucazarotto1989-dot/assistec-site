@@ -55,6 +55,16 @@ O catalogo oficial e o Montador de Pedidos (pasta `CAVALETTI CATALOGO NOVO`). O 
 quando o catalogo mudar, rode `python ferramentas/gerar_catalogo.py` e depois `python ferramentas/conferir_site.py`.
 A Cavaletti nao permite precos no site: nenhum valor e publicado.
 
+### O que vai para o site (regra de publicacao, dez/2026)
+O site mostra so parte do catalogo; o Montador continua com tudo. A lista foi aprovada pelo dono modelo a modelo, com foto, em 24/12/2026:
+ficam as cadeiras e poltronas giratorias (inclusive as altas, "stool"), as longarinas, as cadeiras e poltronas fixas (inclusive de aproximacao),
+as banquetas e bancos, as poltronas de espera com versao giratoria e alguns sofas e poltronas escolhidos um a um.
+Ficam so no Montador: os outros sofas, lounges, puffs e poltronas de espera, as mesas, os complementos e as poltronas de auditorio.
+- A regra esta em `ferramentas/gerar_catalogo.py`: `grupo_do_modelo` (tipo pela descricao oficial, nunca pela categoria), `GRUPOS_NO_SITE` (tipos publicados) e `ESCOLHIDOS` (modelos avulsos).
+  Para por ou tirar um tipo ou um modelo, mude ali e rode gerar + conferir. O `conferir_site.py` reclama se o site tiver modelo a mais ou a menos.
+- Antes de mudar o que aparece no site, mostrar ao dono a lista com foto (o que fica e o que sai) e esperar ele dizer que conferiu.
+- No `showroom.js`, ambiente sem modelo some sozinho (`ambientesDoSite`), e quem abre um modelo ou linha que saiu ve o aviso com botao do WhatsApp (`naoAchou`).
+
 ### Area restrita da equipe (assistecrb.net/pedidos; o antigo /equipe so redireciona)
 O Montador de Pedidos (tem a tabela de custo) fica em `pedidos/index.html` **criptografado** com a senha da equipe
 (PBKDF2-SHA256 1 milhao de iteracoes; senha minima 8 caracteres com letras e numeros + AES-256-GCM; abre no navegador com WebCrypto). Nunca commitar o montador aberto.

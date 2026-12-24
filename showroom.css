@@ -152,7 +152,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .secao-cab p { color: var(--grafite); max-width: 30em; }
 
 /* Ambientes */
-.ambientes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+.ambientes { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 16px; }   /* os cartões dividem a largura, sejam 4 ou 5 */
 .amb {
   position: relative; display: flex; flex-direction: column; border-radius: var(--raio-g); overflow: hidden;
   background: var(--gelo); min-height: 420px; transition: transform .35s ease, box-shadow .35s ease;
@@ -403,7 +403,7 @@ input, select, textarea { font: inherit; color: inherit; }
 
 /* ---------- Celular e tablet ---------- */
 @media (max-width: 1100px) {
-  .ambientes { grid-template-columns: repeat(5, 72%); overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); }
+  .ambientes { grid-auto-columns: 72%; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px; margin-right: calc(-1 * var(--gutter)); padding-right: var(--gutter); }
   .amb { scroll-snap-align: start; min-height: 380px; }
   .colecoes { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 260px; }
   .col:nth-child(4) { grid-row: span 1; }

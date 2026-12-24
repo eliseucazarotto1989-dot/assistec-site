@@ -8,7 +8,8 @@ Uso (dentro da pasta do site):
 Sai com código 1 se encontrar problema. Confere:
   1. o site foi gerado do montador atual (mesma assinatura do arquivo);
   2. todo produto/código do site existe no catálogo, na mesma linha;
-  3. todo modelo publicável do catálogo está no site;
+  3. o site tem exatamente os modelos que a regra de publicação manda (gerar_catalogo.py: GRUPOS_NO_SITE e ESCOLHIDOS);
+     o resto do catálogo fica só no Montador, de propósito;
   4. revestimentos e cores do site são exatamente os do catálogo;
   5. nenhum preço, desconto ou custo aparece nos arquivos públicos do site.
 """
@@ -44,13 +45,29 @@ def main():
             if v['descricao'] not in descs:
                 erros.append(f"{p['id']}: configuração não existe no catálogo: {v['descricao'][:80]}")
 
-    # 3) cobertura: todo código de produto das linhas publicáveis está no site
+    # 3) cobertura: o site tem exatamente os modelos e os códigos que o gerador publica hoje.
+    #    O que vai ou não para o site é decidido em gerar_catalogo.py (GRUPOS_NO_SITE e ESCOLHIDOS):
+    #    o resto do catálogo fica só no Montador, de propósito.
     RULES = {f['id']: D['matrix'].get(f['id'], []) for f in F}
-    visivel = {f['nome'] for f in F if RULES[f['id']] or f.get('plast') or f.get('corFixa')}
+    esperado, _ = G.gera(D, md5, falar=False)
+    ids_site, ids_esp = {p['id'] for p in site['products']}, {p['id'] for p in esperado['products']}
+    if ids_esp - ids_site:
+        erros.append(f'{len(ids_esp - ids_site)} modelos deveriam estar no site e não estão: ' + ', '.join(sorted(ids_esp - ids_site)[:20]))
+    if ids_site - ids_esp:
+        erros.append(f'{len(ids_site - ids_esp)} modelos estão no site, mas pela regra ficam só no Montador: ' + ', '.join(sorted(ids_site - ids_esp)[:20]))
     no_site = {v['codigo'] for p in site['products'] for v in p.get('variacoes', []) if v['codigo']}
-    faltam = sorted({c for c, ls in linha_do_codigo.items() if ls & visivel and c not in no_site})
-    if faltam:
-        erros.append(f'{len(faltam)} códigos do catálogo não estão no site: ' + ', '.join(faltam[:20]))
+    cod_esp = {v['codigo'] for p in esperado['products'] for v in p.get('variacoes', []) if v['codigo']}
+    if cod_esp - no_site:
+        erros.append(f'{len(cod_esp - no_site)} códigos deveriam estar no site e não estão: ' + ', '.join(sorted(cod_esp - no_site)[:20]))
+    if no_site - cod_esp:
+        erros.append(f'{len(no_site - cod_esp)} códigos estão no site, mas pela regra ficam só no Montador: ' + ', '.join(sorted(no_site - cod_esp)[:20]))
+    cats_site, cats_esp = {p['id']: p['category'] for p in site['products']}, {p['id']: p['category'] for p in esperado['products']}
+    dif_cat = sorted(i for i in ids_site & ids_esp if cats_site[i] != cats_esp[i])
+    if dif_cat:
+        erros.append(f'{len(dif_cat)} modelos com categoria diferente da que o gerador dá: ' + ', '.join(dif_cat[:20]))
+    so_montador = esperado['meta'].get('soNoMontador', 0)
+    if site['meta'].get('soNoMontador') != so_montador:
+        erros.append('O número de modelos que ficam só no Montador mudou: rode ferramentas/gerar_catalogo.py.')
 
     # 4) revestimentos e cores
     for nome, cores in site['revestimentos'].items():
@@ -107,6 +124,7 @@ def main():
         avisos.append(f'{len(sem_foto)} produtos sem foto oficial no site da Cavaletti: ' + ', '.join(sem_foto[:15]) + (' …' if len(sem_foto) > 15 else ''))
 
     print(f"Site: {len(site['products'])} produtos, {len(no_site)} códigos Cavaletti, {len(site['revestimentos'])} revestimentos.")
+    print(f"Outros {so_montador} modelos do catálogo ficam só no Montador, pela regra aprovada (gerar_catalogo.py).")
     for a in avisos:
         print('AVISO:', a)
     if erros:

@@ -105,7 +105,7 @@ def fmt_modelo(m):
 # (vale só para o começo da descrição, que é o nome do item: "Cad. ... s/ Capa" continua no site)
 FORA_DO_SITE = re.compile(r'^(capa\b|conjunto capa|carrinho|base aluminio|conjunto estofado|conjunto apoio de cabeca|'
                           r'eletrificacao|conector\b|conectividade|grade para organizacao|extensao do encosto|'
-                          r'(pp|pol|vnl)\b.*derivacao)')
+                          r'conjunto \d+ .*arquibancada|(pp|pol|vnl)\b.*derivacao)')
 
 
 def fora_do_site(desc):
@@ -123,7 +123,7 @@ TIPO = {'Cadeiras Giratória': 'Giratória', 'Cadeiras Fixas': 'Fixa', 'Cadeiras
         'Cadeiras Presidente': 'Presidente', 'Cadeiras Diretor': 'Diretor', 'Cadeiras Executiva': 'Executiva',
         'Cadeiras Operacional': 'Operacional', 'Poltronas': 'Poltrona', 'Poltronas Auditório': 'Auditório',
         'Poltronas de Espera': 'Espera', 'Banquetas e Mochos': 'Banqueta', 'Sofás e Lounges': 'Sofá',
-        'Mesas': 'Mesa', 'Longarinas': 'Longarina', 'Complementos': 'Complemento'}
+        'Mesas': 'Mesa', 'Longarinas': 'Longarina', 'Complementos': 'Complemento', 'Cadeiras Caixa': 'Caixa'}
 
 
 def categoria_por_texto(desc):
@@ -132,6 +132,107 @@ def categoria_por_texto(desc):
         if re.search(re_, d):
             return cat
     return 'Complementos'
+
+
+# ---------- o que vai para o site ----------
+# O Montador tem o catálogo inteiro; o site mostra só uma parte dele. A lista foi aprovada pelo dono modelo a modelo,
+# com foto, em 24/12/2026. Ficam no site: as cadeiras e poltronas giratórias (inclusive as altas, "stool"), as longarinas,
+# as cadeiras e poltronas fixas (inclusive de aproximação), as banquetas e bancos, as poltronas de espera que têm versão
+# giratória e os sofás e poltronas da lista ESCOLHIDOS. Ficam só no Montador: os outros sofás, lounges, puffs e poltronas
+# de espera, as mesas, os complementos e as poltronas de auditório.
+# O tipo vem da descrição oficial de cada configuração, nunca da categoria (que é só para os filtros do site e tinha erros).
+# Para publicar ou retirar um grupo inteiro, mude GRUPOS_NO_SITE; para um modelo só, use ESCOLHIDOS.
+GRUPOS_NO_SITE = {'G': 'giratórias', 'A': 'giratórias altas (stool)', 'L': 'longarinas', 'S1': 'cadeiras fixas',
+                  'S2': 'poltronas fixas e cadeiras de aproximação', 'S5': 'banquetas e bancos',
+                  'D': 'banquetas, banco e ottoman giratórios', 'C': 'poltronas de espera com versão giratória',
+                  'X': 'sofás e poltronas escolhidos um a um'}
+GRUPOS_FORA = {'S3': 'sofás, lounges, puffs e poltronas de espera', 'S4': 'mesas e aparadores',
+               'S6': 'complementos', 'E': 'poltronas de auditório'}
+ESCOLHIDOS = {'boldy-31116', 'boldy-31117', 'boldy-31118', 'boldy-31125', 'boldy-31126', 'boldy-31127', 'boldy-31128',
+              'box-12105', 'box-12205', 'box-36105', 'box-four-39306'}
+
+
+def primeiro(desc):
+    return re.split(r',(?![^()]*\))', desc)[0]
+
+
+def tipo_da_configuracao(desc):
+    n = norm(primeiro(desc))
+    if re.search(r'\bconj\.? (cad\.? |polt\.? )?audit|\bconj\.? audit|longarina|banco longa', n):
+        return 'longarina'
+    if re.search(r'\bpolt\.? audit|poltrona auditorio', n):
+        return 'auditorio'
+    if 'girat' in n:
+        if re.search(r'^(banqueta|banco|ottoman)', n):
+            return 'gir_banqueta'
+        if 'espera' in n:
+            return 'gir_espera'
+        if 'stool' in n:
+            return 'gir_stool'
+        return 'giratoria'
+    return 'outro'
+
+
+def grupo_do_modelo(pid, linha, nome, descs):
+    """Em qual grupo o modelo cai (as letras são as de GRUPOS_NO_SITE e GRUPOS_FORA)."""
+    if pid in ESCOLHIDOS:
+        return 'X'
+    tipos = collections.Counter(tipo_da_configuracao(d) for d in descs)
+    k = set(tipos)
+    if k == {'longarina'} or pid == 'duo-36075':     # a Duo 36.075 é "Longarina 2/3 lugares" no site da Cavaletti
+        return 'L'
+    if k == {'gir_stool'}:
+        return 'A'
+    if 'gir_banqueta' in k:
+        return 'D'
+    if 'gir_espera' in k:
+        return 'C'
+    if 'auditorio' in k:
+        return 'E'
+    if tipos['giratoria'] * 2 > len(descs):          # maioria giratória ("Poltrona c/ Prancheta Giratória" não conta)
+        return 'G'
+    n = norm(primeiro(descs[0]))
+    if re.search(r'^(mesa|aparador|tampo|modulo mesa)', n):
+        return 'S4'
+    if re.search(r'^(painel|suporte|tomada|arandela|cabide|prateleira)', n):
+        return 'S6'
+    if re.search(r'^(banqueta|banco \d|banco$)', n) or re.search(r'^banqueta', norm(nome)):
+        return 'S5'
+    if re.search(r'^(sofa|puff|ottoman|banco lounge|banco|hub|cabine|modulo|conjunto high|estofado|\(parte)', n) or 'espera' in n \
+            or re.search(r'^poltrona( \d|$| esqui)', n) or linha in ('Box Four', 'Float', 'Boldy', 'Pibou', 'Inaut'):
+        return 'S3'
+    if 'aprox' in n or re.search(r'^(polt\.?|poltrona) fixa', n):
+        return 'S2'
+    if re.search(r'^(cad\.?|cadeira)( |$)', n):
+        return 'S1'
+    return 'S6'                                      # tipo desconhecido: não vai para o site sem alguém decidir
+
+
+GIRATORIAS = ('Cadeiras Giratória', 'Cadeiras Operacional', 'Cadeiras Executiva', 'Cadeiras Diretor', 'Cadeiras Presidente')
+
+
+def categoria_do_site(grupo, cat, descs, linha):
+    """A categoria vem do site antigo e tinha erros (longarina em "Poltronas Auditório", giratória em "Cadeiras Fixas"…).
+    Aqui ela é acertada pelo tipo do modelo, que vem da descrição oficial."""
+    texto = norm(' '.join(primeiro(d) for d in descs[:3]))
+    if grupo == 'L':
+        return 'Longarinas'
+    if grupo == 'A':
+        return 'Cadeiras Caixa'                      # giratórias altas ("Cad. Girat. Stool")
+    if grupo == 'G':
+        tem_rodizio = any(re.search(r'\brod\.|rodizio', norm(d)) for d in descs)
+        if not tem_rodizio and linha in ('Bee', 'Duo', 'Solo'):
+            return 'Poltronas'                       # giram sobre pé central: são poltronas de recepção
+        if cat in GIRATORIAS:
+            return cat
+        return next((c for r, c in ((r'presid', 'Cadeiras Presidente'), (r'diretor', 'Cadeiras Diretor'),
+                                    (r'execut', 'Cadeiras Executiva'), (r'secret', 'Cadeiras Operacional'))
+                     if re.search(r, texto)), 'Cadeiras Giratória')
+    if grupo in ('S1', 'S2') and cat in GIRATORIAS:
+        return 'Cadeiras de Aproximação' if 'aprox' in texto else 'Cadeiras Fixas'
+    if grupo in ('S5', 'D') and cat in GIRATORIAS + ('Cadeiras Fixas',):
+        return 'Banquetas e Mochos'
+    return cat
 
 
 # Itens que a foto mostra e que precisam existir em alguma configuração do catálogo (se não forem "opcionais")
@@ -166,9 +267,9 @@ def foto_do_catalogo(it, descs, mod):
     return True
 
 
-def main():
-    caminho = sys.argv[1] if len(sys.argv) > 1 else PADRAO
-    D, md5 = ler_montador(caminho)
+def gera(D, md5, falar=True):
+    """Monta os dados do site a partir do Montador já lido. Não grava nada: devolve (catálogo, galeria de fotos).
+    O conferir_site.py usa esta mesma função para saber o que deveria estar no site."""
     F, I, ROWS, SUBS = D['fams'], D['items'], D['rows'], D['subs']
     RULES = {f['id']: [ROWS[r] for r in D['matrix'].get(f['id'], [])] for f in F}
     visivel = lambda f: bool(RULES[f['id']]) or bool(f.get('plast')) or bool(f.get('corFixa'))
@@ -278,6 +379,7 @@ def main():
         return s if s in cav else {'gamer': 'way-gamer', 'prime': 'prime-e-master', 'master': 'prime-e-master'}.get(s, '')
 
     saida, galeria = [], {}
+    retirados = collections.defaultdict(list)      # grupo -> modelos que ficam só no Montador (regra do site)
     ids = collections.Counter()
     for (fid, _), P in produtos.items():
         f = P['f']
@@ -303,6 +405,11 @@ def main():
         nome = nome_comum([v['descricao'] for v in variacoes], P['mod'])
         if f['nome'].split()[0].lower() not in norm(nome):
             nome += ' - Linha ' + f['nome']
+        grupo = grupo_do_modelo(pid, f['nome'], nome, descs)
+        if grupo not in GRUPOS_NO_SITE:
+            retirados[grupo].append(pid)
+            continue
+        cat = categoria_do_site(grupo, cat, descs, f['nome'])
         prod = {
             'id': pid, 'code': fmt_modelo(P['mod']), 'name': nome, 'line': f['nome'],
             'lineSlug': cs or (confs[0][0] if confs else ''),
@@ -323,26 +430,36 @@ def main():
             'montadorMd5': md5,
             'geradoEm': datetime.datetime.now().isoformat(timespec='seconds'),
             'totalProducts': len(saida), 'totalLines': len({p['line'] for p in saida}),
+            'soNoMontador': sum(len(v) for v in retirados.values()),      # modelos do catálogo que não vão para o site
             'categories': dict(cats.most_common()),
             'aviso': 'Gerado automaticamente. Não edite à mão: rode ferramentas/gerar_catalogo.py.'
         },
         'revestimentos': revest,
         'products': saida,
     }
+    if falar:
+        print(f'{len(fora_lista)} itens de peças/acessórios deixados fora do site (ver FORA_DO_SITE).')
+        fora = sorted(f['nome'] for f in F if not visivel(f))
+        print(f'{len(saida)} produtos (modelos) em {dados["meta"]["totalLines"]} linhas; {len(revest)} revestimentos com cores.')
+        print(f'{sum(len(v) for v in retirados.values())} modelos do catálogo ficam só no Montador (regra do site): '
+              + '; '.join(f'{GRUPOS_FORA.get(g, g)} {len(v)}' for g, v in sorted(retirados.items())) + '.')
+        print(f'fotos originais da Cavaletti em {sum(1 for p in saida if p["image"])} produtos; sem foto: {sum(1 for p in saida if not p["image"])}.')
+        sobra = sorted({(s, it['codigo'], (it.get('descricao') or '').strip()) for s, its in cav.items() for it in its if (s, it['id']) not in usados_cav})
+        print(f'{len(sobra)} configurações do site da Cavaletti sem modelo no catálogo (não publicadas):')
+        for s, c, d in sobra:
+            print(f'   {s}: {c} {d}')
+        print('linhas fora do montador (sem regra de tecido), não publicadas:', ', '.join(fora))
+    return dados, galeria
+
+
+def main():
+    caminho = sys.argv[1] if len(sys.argv) > 1 else PADRAO
+    D, md5 = ler_montador(caminho)
+    dados, galeria = gera(D, md5)
     with open(os.path.join(SITE, 'catalog-data.json'), 'w', encoding='utf-8') as o:
         json.dump(dados, o, ensure_ascii=False, indent=1)
     with open(os.path.join(SITE, 'product-images.json'), 'w', encoding='utf-8') as o:
         json.dump(galeria, o, ensure_ascii=False)
-
-    print(f'{len(fora_lista)} itens de peças/acessórios deixados fora do site (ver FORA_DO_SITE).')
-    fora = sorted(f['nome'] for f in F if not visivel(f))
-    print(f'{len(saida)} produtos (modelos) em {dados["meta"]["totalLines"]} linhas; {len(revest)} revestimentos com cores.')
-    print(f'fotos originais da Cavaletti em {sum(1 for p in saida if p["image"])} produtos; sem foto: {sum(1 for p in saida if not p["image"])}.')
-    sobra = sorted({(s, it['codigo'], (it.get('descricao') or '').strip()) for s, its in cav.items() for it in its if (s, it['id']) not in usados_cav})
-    print(f'{len(sobra)} configurações do site da Cavaletti sem modelo no catálogo (não publicadas):')
-    for s, c, d in sobra:
-        print(f'   {s}: {c} {d}')
-    print('linhas fora do montador (sem regra de tecido), não publicadas:', ', '.join(fora))
 
 
 if __name__ == '__main__':

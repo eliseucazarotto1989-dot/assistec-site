@@ -10,7 +10,7 @@
     const CHAVE = 'assistecProjeto';
     const pagina = document.body.dataset.pagina;
     const app = document.getElementById('app');
-    let D = null, P = [], porId = {}, linhas = [];
+    let D = null, P = [], porId = {}, linhas = [], saiuDoSite = 0;
 
     // Fotos reais de clientes para a seção "Projetos na região" da página inicial.
     // A seção só aparece quando houver fotos aqui. Ex.: { src: 'img/clientes/escritorio.jpg', legenda: 'Escritório X — Rodeio Bonito' }
@@ -30,27 +30,31 @@
     const urlAmbiente = (id, cat) => 'catalogo.html?ambiente=' + id + (cat ? '&cat=' + cat : '');
     const param = k => new URLSearchParams(location.search).get(k) || '';
 
-    // Ambientes = agrupamento das categorias do catálogo
+    // Ambientes = agrupamento das categorias do catálogo. Ambiente sem nenhum modelo no site não aparece
+    // (o site mostra só parte do catálogo: a regra está em ferramentas/gerar_catalogo.py).
     const AMBIENTES = [
-        { id: 'trabalho', nome: 'Estações de trabalho', desc: 'Giratórias para o dia inteiro, do operacional ao presidente.',
-          cats: ['Cadeiras Giratória', 'Cadeiras Operacional', 'Cadeiras Executiva', 'Cadeiras Diretor', 'Cadeiras Presidente'], capa: 'artis-50101' },
-        { id: 'reuniao', nome: 'Reunião e aproximação', desc: 'Cadeiras fixas, de aproximação e mesas.',
+        { id: 'trabalho', nome: 'Estações de trabalho', desc: 'Giratórias para o dia inteiro, do operacional ao presidente, e cadeiras caixa.',
+          cats: ['Cadeiras Giratória', 'Cadeiras Operacional', 'Cadeiras Executiva', 'Cadeiras Diretor', 'Cadeiras Presidente', 'Cadeiras Caixa'], capa: 'artis-50101' },
+        { id: 'reuniao', nome: 'Reunião e aproximação', desc: 'Cadeiras fixas e de aproximação para reunir e atender.',
           cats: ['Cadeiras de Aproximação', 'Cadeiras Fixas', 'Mesas'], capa: 'match-46206' },
         { id: 'espera', nome: 'Recepção e espera', desc: 'Longarinas e poltronas para quem chega.',
-          cats: ['Longarinas', 'Poltronas de Espera'], capa: 'raya-36306' },
-        { id: 'lounge', nome: 'Lounge e colaborativo', desc: 'Sofás, poltronas e banquetas para conversar e criar.',
+          cats: ['Longarinas', 'Poltronas de Espera'], capa: 'duo-36075' },
+        { id: 'lounge', nome: 'Lounge e colaborativo', desc: 'Banquetas, poltronas e sofás para conversar e criar.',
           cats: ['Sofás e Lounges', 'Poltronas', 'Banquetas e Mochos'], capa: 'boldy-31117' },
         { id: 'auditorio', nome: 'Auditório e treinamento', desc: 'Poltronas para plateias e salas de aula.',
           cats: ['Poltronas Auditório'], capa: '' },
     ];
     const DESTAQUES = ['yon-47301', 'artis-50101', 'bee-36704', 'solo-36101'];
-    const COLECOES_HOME = ['Artis', 'Yon', 'Bee', 'Boldy', 'Float', 'Match', 'Pibou', 'Talk'];
+    const COLECOES_HOME = ['Artis', 'Yon', 'Bee', 'Boldy', 'Duo', 'Match', 'Idea', 'NewNet / Soft'];
 
     function capaAmbiente(a) {
         const itens = P.filter(p => a.cats.includes(p.category));
         const capa = porId[a.capa] && porId[a.capa].image ? porId[a.capa] : itens.find(p => p.image);
         return { ...a, itens, capa };
     }
+    const ambientesDoSite = () => AMBIENTES.map(capaAmbiente).filter(a => a.itens.length);
+    // Texto do WhatsApp para quem procura algo que o site não mostra (a loja trabalha com a linha Cavaletti completa)
+    const perguntaFora = oQue => 'Olá! Procuro ' + oQue + ' da Cavaletti e não achei no site.';
 
     // ---------- projeto (fica guardado neste navegador) ----------
     const Projeto = {
@@ -154,9 +158,9 @@
     // ---------- página inicial ----------
     function telaInicio() {
         const dest = DESTAQUES.map(id => porId[id]).filter(p => p && p.image);
-        const ambs = AMBIENTES.map(capaAmbiente);
+        const ambs = ambientesDoSite();
         const cols = COLECOES_HOME.map(n => linhas.find(l => l.nome === n)).filter(Boolean);
-        const ex = ['yon-47301', 'match-46206', 'raya-36306'].map(id => porId[id]).filter(Boolean);
+        const ex = ['yon-47301', 'match-46206', 'duo-36075'].map(id => porId[id]);
 
         app.innerHTML = `
         <section class="hero">
@@ -167,7 +171,7 @@
                         <div><b>Revenda autorizada Cavaletti</b><span>Rodeio Bonito/RS e região</span></div>
                     </div>
                     <h1 class="display">Ambientes que <em>trabalham</em> com você.</h1>
-                    <p class="lead">Mais de ${Math.floor(P.length / 100) * 100} modelos de cadeiras, sofás e mesas Cavaletti. Monte o pedido de cada sala e receba o orçamento pelo WhatsApp — sem compromisso.</p>
+                    <p class="lead">Mais de ${Math.floor(P.length / 10) * 10} modelos de cadeiras, longarinas e banquetas Cavaletti. Monte o pedido de cada sala e receba o orçamento pelo WhatsApp — sem compromisso.</p>
                     <div class="hero-acoes">
                         <a href="catalogo.html" class="btn btn-marinho">Explorar coleções ${seta}</a>
                         <a href="catalogo.html?ver=ambientes" class="btn btn-contorno">Escolher por ambiente</a>
@@ -236,7 +240,7 @@
                         ${ex[0] ? `<div class="linha-item"><img src="${esc(ex[0].image)}" alt=""><div><b>${esc(titulo(ex[0]))}</b><span>Estrutura Preta · Grid Cinza</span></div><span class="qtd">8×</span></div>` : ''}
                         ${ex[1] ? `<div class="linha-item"><img src="${esc(ex[1].image)}" alt=""><div><b>${esc(titulo(ex[1]))}</b><span>Concha plástica</span></div><span class="qtd">4×</span></div>` : ''}
                         <div class="amb-nome" style="margin-top:16px">Recepção</div>
-                        ${ex[2] ? `<div class="linha-item"><img src="${esc(ex[2].image)}" alt=""><div><b>${esc(titulo(ex[2]))}</b><span>Base 4 pés</span></div><span class="qtd">2×</span></div>` : ''}
+                        ${ex[2] ? `<div class="linha-item"><img src="${esc(ex[2].image)}" alt=""><div><b>${esc(titulo(ex[2]))}</b><span>Longarina de 3 lugares</span></div><span class="qtd">2×</span></div>` : ''}
                     </div>
                 </div>
             </div>
@@ -335,7 +339,8 @@
         }
         if (sl) {
             const l = linhas.find(x => x.slug === sl);
-            if (!l) return naoAchou('Esta linha não está no catálogo.');
+            if (!l) return naoAchou('Esta linha não está no site. Trabalhamos com a linha Cavaletti completa: pergunte por ela no WhatsApp.',
+                perguntaFora('a linha ' + sl.replace(/[^a-z0-9-]/gi, '').slice(0, 40)));
             const lista = cat ? l.itens.filter(p => slug(p.category) === cat) : l.itens;
             document.title = `Linha ${l.nome} · Cavaletti · Assistec`;
             app.innerHTML = cabecalho(`${inicio}<a href="catalogo.html">Coleções</a>/<span>${esc(l.nome)}</span>`, esc(l.nome),
@@ -347,6 +352,8 @@
             const a = AMBIENTES.find(x => x.id === amb);
             if (!a) return naoAchou('Este ambiente não existe.');
             const todos = capaAmbiente(a).itens.sort((x, y) => (!!y.image - !!x.image));
+            if (!todos.length) return naoAchou(`Os modelos de “${a.nome}” não estão no site. Trabalhamos com a linha Cavaletti completa: pergunte por eles no WhatsApp.`,
+                perguntaFora('modelos para ' + a.nome.toLowerCase()));
             const lista = cat ? todos.filter(p => slug(p.category) === cat) : todos;
             document.title = `${a.nome} · Cavaletti · Assistec`;
             app.innerHTML = cabecalho(`${inicio}<a href="catalogo.html?ver=ambientes">Ambientes</a>/<span>${esc(a.nome)}</span>`, esc(a.nome),
@@ -357,21 +364,24 @@
         if (ver === 'ambientes') {
             document.title = 'Ambientes · Cavaletti · Assistec';
             app.innerHTML = cabecalho(`${inicio}<span>Ambientes</span>`, 'Ambientes', '<span>Escolha o espaço que você vai montar.</span>') +
-                `<div class="wrap" style="padding-top:40px;padding-bottom:96px"><div class="ambientes">${AMBIENTES.map(capaAmbiente).map(cartaoAmbiente).join('')}</div></div>`;
+                `<div class="wrap" style="padding-top:40px;padding-bottom:96px"><div class="ambientes">${ambientesDoSite().map(cartaoAmbiente).join('')}</div></div>`;
             return;
         }
         app.innerHTML = cabecalho(`${inicio}<span>Coleções</span>`, 'Coleções', `<span>${linhas.length} linhas Cavaletti · ${P.length} modelos</span>`, caixaBusca()) +
             `<div class="wrap"><div class="indice">${linhas.map(l => `
                 <a href="${urlLinha(l.slug)}"><span class="mini">${l.capa ? `<img src="${esc(l.capa.image)}" alt="" loading="lazy">` : ''}</span>
                 <div><h3>${esc(l.nome)}</h3><span>${plural(l.itens.length, 'modelo', 'modelos')} · ${esc(l.cats.slice(0, 2).join(', '))}</span></div>${seta}</a>`).join('')}
-            </div></div>`;
+            </div>
+            <p class="dica-busca" style="padding:28px 0 96px">Procura sofá, mesa ou outro modelo Cavaletti que não está aqui? Trabalhamos com a linha completa:
+                <a class="link-seta" href="https://wa.me/${WHATS}?text=${encodeURIComponent(perguntaFora('um modelo'))}" target="_blank" rel="noopener">pergunte pelo WhatsApp ${seta}</a></p></div>`;
         if (location.hash === '#busca') document.querySelector('#busca input')?.focus();
     }
 
     // ---------- produto e configurador ----------
     function telaProduto() {
         const p = porId[param('id')];
-        if (!p) return naoAchou('Este modelo não está mais no catálogo.');
+        if (!p) return naoAchou('Este modelo não está no site. Trabalhamos com a linha Cavaletti completa: pergunte por ele no WhatsApp.',
+            perguntaFora('o modelo ' + param('id').replace(/[^a-z0-9-]/gi, '').slice(0, 40)));
         const l = linhas.find(x => x.nome === p.line);
         const fotos = p.fotos || [];
         const temRev = !!(p.revestimentos && p.revestimentos.length);
@@ -507,11 +517,13 @@
         const pr = Projeto.ler();
         const total = Projeto.total(pr);
         const ambs = pr.ambientes.filter(a => a.itens.length);
+        const avisoSaiu = saiuDoSite ? `<p class="nota" role="status">${saiuDoSite === 1 ? 'Um modelo do seu pedido não está mais no site e foi retirado dele.' : saiuDoSite + ' modelos do seu pedido não estão mais no site e foram retirados dele.'}
+            Trabalhamos com a linha Cavaletti completa: <a class="link-seta" href="https://wa.me/${WHATS}?text=${encodeURIComponent(perguntaFora(saiuDoSite === 1 ? 'um modelo' : 'alguns modelos'))}" target="_blank" rel="noopener">pergunte pelo WhatsApp ${seta}</a></p>` : '';
         if (!total) {
             app.innerHTML = `<div class="wrap vazio">
                 <img class="simb" src="img/marca/assistec-simbolo-azul.svg" alt="">
                 <h1 class="display" style="font-size:clamp(30px,4vw,48px);margin-bottom:12px">Seu pedido está vazio.</h1>
-                <p>Escolha os modelos, configure e separe por ambiente. Depois é só enviar.</p>
+                <p>Escolha os modelos, configure e separe por ambiente. Depois é só enviar.</p>${avisoSaiu}
                 <a href="catalogo.html?ver=ambientes" class="btn btn-marinho">Começar pelos ambientes ${seta}</a></div>`;
             return;
         }
@@ -524,7 +536,7 @@
             <div class="sub"><span>${plural(ambs.length, 'ambiente', 'ambientes')} · ${plural(total, 'peça', 'peças')}</span><span class="so-impressao">Gerado em ${hoje} · assistecrb.net · (55) 3798-1003</span></div>
         </div></section>
         <div class="wrap"><div class="projeto">
-            <div>${ambs.map(a => `
+            <div>${avisoSaiu}${ambs.map(a => `
                 <div class="amb-bloco">
                     <div class="amb-bloco-cab"><input value="${esc(a.nome)}" data-renomear="${a.id}" aria-label="Nome do ambiente"><small>${plural(a.itens.reduce((s, i) => s + i.qtd, 0), 'peça', 'peças')}</small></div>
                     ${a.itens.map((it, k) => { const p = porId[it.pid]; if (!p) return ''; return `
@@ -669,8 +681,11 @@
         return l.join('\n');
     }
 
-    function naoAchou(msg) {
-        app.innerHTML = `<div class="wrap vazio"><h1 class="display" style="font-size:clamp(30px,4vw,48px);margin-bottom:12px">Não encontramos.</h1><p>${esc(msg)}</p>${caixaBusca()}<div style="margin-top:24px"><a class="btn btn-marinho" href="catalogo.html">Ver coleções</a></div></div>`;
+    // pergunta (opcional): texto que já vai escrito no WhatsApp, para quem procura algo que o site não mostra
+    function naoAchou(msg, pergunta) {
+        app.innerHTML = `<div class="wrap vazio"><h1 class="display" style="font-size:clamp(30px,4vw,48px);margin-bottom:12px">Não encontramos.</h1><p>${esc(msg)}</p>${caixaBusca()}
+            <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><a class="btn btn-marinho" href="catalogo.html">Ver coleções</a>
+            ${pergunta ? `<a class="btn btn-whats" href="https://wa.me/${WHATS}?text=${encodeURIComponent(pergunta)}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>` : ''}</div></div>`;
         const f = app.querySelector('.busca'); if (f) f.style.margin = '0 auto 0';
     }
 
@@ -700,6 +715,10 @@
     fetch('catalog-data.json').then(r => r.json()).then(d => {
         D = d; P = d.products;
         P.forEach(p => { porId[p.id] = p; });
+        // modelo que saiu do site não fica preso no pedido guardado neste navegador (a tela do pedido avisa)
+        const guardado = Projeto.ler();
+        guardado.ambientes.forEach(a => { const n = a.itens.length; a.itens = a.itens.filter(i => porId[i.pid]); saiuDoSite += n - a.itens.length; });
+        if (saiuDoSite) { guardado.ambientes = guardado.ambientes.filter(a => a.itens.length); Projeto.salvar(guardado); }
         const mapa = {};
         P.forEach(p => { (mapa[p.line] = mapa[p.line] || []).push(p); });
         linhas = Object.entries(mapa).map(([nome, itens]) => {
