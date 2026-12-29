@@ -11,7 +11,9 @@ Sai com código 1 se encontrar problema. Confere:
   3. o site tem exatamente os modelos que a regra de publicação manda (gerar_catalogo.py: GRUPOS_NO_SITE e ESCOLHIDOS);
      o resto do catálogo fica só no Montador, de propósito;
   4. revestimentos e cores do site são exatamente os do catálogo;
-  5. nenhum preço, desconto ou custo aparece nos arquivos públicos do site.
+  5. nenhum preço, desconto ou custo aparece nos arquivos públicos do site;
+  6. as fotos são as originais da Cavaletti e do modelo certo;
+  7. o mapa do site para o Google (sitemap.xml) tem exatamente as páginas de hoje.
 """
 import json, os, re, sys
 
@@ -93,7 +95,8 @@ def main():
                 erros.append(f"{p['id']}: {r} não é aceito pela linha {p['line']} no catálogo")
 
     # 5) nenhum preço nos arquivos públicos
-    publicos = ['catalog-data.json', 'product-images.json', 'index.html', 'catalogo.html', 'produto.html', 'projeto.html', 'showroom.js']
+    publicos = ['catalog-data.json', 'product-images.json', 'index.html', 'catalogo.html', 'produto.html', 'projeto.html',
+                'privacidade.html', 'termos.html', '404.html', 'login.html', 'showroom.js']
     for arq in publicos:
         txt = open(os.path.join(SITE, arq), encoding='utf-8').read()
         if arq.endswith('.json'):
@@ -122,6 +125,11 @@ def main():
     sem_foto = [p['id'] for p in site['products'] if not p['image']]
     if sem_foto:
         avisos.append(f'{len(sem_foto)} produtos sem foto oficial no site da Cavaletti: ' + ', '.join(sem_foto[:15]) + (' …' if len(sem_foto) > 15 else ''))
+
+    # 7) mapa do site para o Google
+    mapa = os.path.join(SITE, 'sitemap.xml')
+    if not os.path.exists(mapa) or open(mapa, encoding='utf-8').read() != G.mapa_do_site(site):
+        erros.append('sitemap.xml não tem as páginas de hoje: rode ferramentas/gerar_catalogo.py.')
 
     print(f"Site: {len(site['products'])} produtos, {len(no_site)} códigos Cavaletti, {len(site['revestimentos'])} revestimentos.")
     print(f"Outros {so_montador} modelos do catálogo ficam só no Montador, pela regra aprovada (gerar_catalogo.py).")

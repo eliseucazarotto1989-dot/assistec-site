@@ -1,6 +1,6 @@
 // =============================================================
 // auth.js - Módulo de Autenticação com Supabase
-// Gerencia login, cadastro, sessão e controle de acesso
+// Gerencia login, sessão e controle de acesso (o cadastro de clientes foi encerrado em dezembro de 2026)
 // =============================================================
 
 (function () {
@@ -22,35 +22,6 @@
   // =============================================================
   // Funções de Autenticação
   // =============================================================
-
-  /**
-   * Cadastro de novo usuário
-   * @param {string} email - E-mail do usuário
-   * @param {string} password - Senha do usuário
-   * @param {object} metadata - Dados adicionais: nome, empresa, cpf_cnpj, telefone
-   * @returns {object} - Resultado do cadastro (data ou error)
-   */
-  async function signUp(email, password, metadata) {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          nome: metadata.nome,
-          empresa: metadata.empresa,
-          cpf_cnpj: metadata.cpf_cnpj,
-          telefone: metadata.telefone
-        }
-      }
-    });
-
-    if (error) {
-      console.error('Erro ao cadastrar:', error.message);
-      return { data: null, error };
-    }
-
-    return { data, error: null };
-  }
 
   /**
    * Login do usuário com e-mail e senha
@@ -371,7 +342,6 @@
   // =============================================================
 
   window.Auth = {
-    signUp,
     signIn,
     signOut,
     getUser,

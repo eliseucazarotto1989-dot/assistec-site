@@ -1,0 +1,3 @@
+# O GitHub Pages transforma todo arquivo .md em página. O guia interno (CLAUDE.md) não deve virar página do site.
+# (CNAME: já ficava de fora por padrão; quando esta lista existe, precisa ser repetido aqui.)
+exclude: [CLAUDE.md, CNAME]

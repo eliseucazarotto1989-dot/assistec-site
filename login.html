@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Entrar - Assistec Cavaletti</title>
+    <title>Acesso da equipe · Assistec</title>
+    <meta name="robots" content="noindex, nofollow">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="icon" href="favicon.ico" sizes="any">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,8 +26,7 @@
             </div>
 
             <div class="auth-tabs">
-                <button class="auth-tab active" data-tab="login">Entrar</button>
-                <button class="auth-tab" data-tab="register">Cadastrar</button>
+                <span class="auth-tab active" style="cursor:default">Acesso da equipe</span>
             </div>
 
             <div class="auth-body">
@@ -44,44 +44,10 @@
                     </div>
                     <button type="submit" class="btn btn-primary btn-full">Entrar</button>
                 </form>
-
-                <!-- Register Form -->
-                <form id="registerForm" class="auth-form">
-                    <div class="form-group">
-                        <label>Nome completo *</label>
-                        <input type="text" id="regNome" placeholder="Seu nome" required>
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label>Empresa</label>
-                            <input type="text" id="regEmpresa" placeholder="Nome da empresa">
-                        </div>
-                        <div class="form-group">
-                            <label>CPF / CNPJ</label>
-                            <input type="text" id="regCpfCnpj" placeholder="000.000.000-00">
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Telefone *</label>
-                        <input type="tel" id="regTelefone" placeholder="(55) 99999-9999" required>
-                    </div>
-                    <div class="form-group">
-                        <label>E-mail *</label>
-                        <input type="email" id="regEmail" placeholder="seu@email.com" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Senha *</label>
-                        <input type="password" id="regPassword" placeholder="Mínimo 6 caracteres" minlength="6" required>
-                    </div>
-                    <label class="form-checkbox">
-                        <input type="checkbox" id="regAcceptTerms" required>
-                        <span class="form-checkbox-label">Li e concordo com a <a href="privacidade.html" target="_blank">Política de Privacidade</a> e os <a href="termos.html" target="_blank">Termos de Uso</a>.</span>
-                    </label>
-                    <button type="submit" class="btn btn-primary btn-full">Criar Conta</button>
-                </form>
             </div>
 
             <div class="auth-footer">
+                <p style="font-size:14px;color:var(--gray-500);margin-bottom:16px">É cliente? Não precisa de cadastro: <a href="catalogo.html">veja os modelos</a> e peça o orçamento.</p>
                 <a href="index.html">&larr; Voltar ao site</a>
             </div>
         </div>
@@ -109,27 +75,10 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="auth.js"></script>
     <script>
-        // Tabs
-        document.querySelectorAll('.auth-tab').forEach(tab => {
-            tab.addEventListener('click', () => {
-                document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-                document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
-                tab.classList.add('active');
-                document.getElementById(tab.dataset.tab === 'login' ? 'loginForm' : 'registerForm').classList.add('active');
-                hideMessage();
-            });
-        });
-
         function showMessage(text, type) {
             const msg = document.getElementById('authMessage');
             msg.textContent = text;
             msg.className = 'auth-message ' + type;
-        }
-
-        function hideMessage() {
-            const msg = document.getElementById('authMessage');
-            msg.className = 'auth-message';
-            msg.textContent = '';
         }
 
         // Se ja esta logado, redireciona
@@ -169,41 +118,6 @@
             } else {
                 window.location.href = 'catalogo.html';
             }
-        });
-
-        // Register
-        document.getElementById('registerForm').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const nome = document.getElementById('regNome').value;
-            const empresa = document.getElementById('regEmpresa').value;
-            const cpf_cnpj = document.getElementById('regCpfCnpj').value;
-            const telefone = document.getElementById('regTelefone').value;
-            const email = document.getElementById('regEmail').value;
-            const password = document.getElementById('regPassword').value;
-
-            if (password.length < 6) {
-                showMessage('A senha deve ter no mínimo 6 caracteres.', 'error');
-                return;
-            }
-
-            if (!document.getElementById('regAcceptTerms').checked) {
-                showMessage('Você precisa aceitar a Política de Privacidade e os Termos de Uso.', 'error');
-                return;
-            }
-
-            showMessage('Criando conta...', 'info');
-
-            const { data, error } = await Auth.signUp(email, password, {
-                nome, empresa, cpf_cnpj, telefone
-            });
-
-            if (error) {
-                showMessage(error.message, 'error');
-                return;
-            }
-
-            showMessage('Cadastro realizado com sucesso! Aguarde a aprovação do administrador para acessar o catálogo.', 'success');
-            e.target.reset();
         });
     </script>
 </body>

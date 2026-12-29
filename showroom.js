@@ -29,6 +29,17 @@
     const urlLinha = (sl, cat) => 'catalogo.html?linha=' + sl + (cat ? '&cat=' + cat : '');
     const urlAmbiente = (id, cat) => 'catalogo.html?ambiente=' + id + (cat ? '&cat=' + cat : '');
     const param = k => new URLSearchParams(location.search).get(k) || '';
+    // Nome da categoria para mostrar na tela. Nos dados algumas vêm sem o plural, e os links &cat= usam o nome dos dados.
+    const NOME_CAT = { 'Cadeiras Giratória': 'Cadeiras Giratórias', 'Cadeiras Operacional': 'Cadeiras Operacionais', 'Cadeiras Executiva': 'Cadeiras Executivas' };
+    const nomeCat = c => NOME_CAT[c] || c;
+    // O que o Google lê de cada página. O mesmo arquivo (produto.html, catalogo.html) mostra centenas de páginas diferentes:
+    // cada uma informa aqui o seu endereço oficial e o seu resumo. Sem endereço, a página não deve aparecer na pesquisa (busca, modelo que não existe).
+    function paraOGoogle(endereco, resumo) {
+        const el = document.createElement(endereco ? 'link' : 'meta');
+        if (endereco) { el.rel = 'canonical'; el.href = 'https://assistecrb.net/' + endereco; } else { el.name = 'robots'; el.content = 'noindex'; }
+        document.head.append(el);
+        if (resumo) document.querySelector('meta[name="description"]')?.setAttribute('content', resumo);
+    }
 
     // Ambientes = agrupamento das categorias do catálogo. Ambiente sem nenhum modelo no site não aparece
     // (o site mostra só parte do catálogo: a regra está em ferramentas/gerar_catalogo.py).
@@ -100,25 +111,96 @@
         atualizaConta(true);
     }
 
-    // ---------- busca (modelo, código Cavaletti, nome, linha) ----------
+    // ---------- busca (modelo, código Cavaletti, nome, linha, cor e as palavras do cliente) ----------
+    // A tabela da Cavaletti abrevia quase tudo e o cliente escreve do jeito dele. Aqui os dois lados viram a mesma coisa:
+    // as abreviações vão por extenso ("Cad. Girat. s/ Braço, Pran." = "cadeira giratoria sembraco prancheta").
+    const POR_EXTENSO = [[/\bcad\b/g, 'cadeira'], [/\bpolt\b/g, 'poltrona'], [/\bgirat\b/g, 'giratoria'], [/\bpresid\b/g, 'presidente'],
+        [/\bsecret\b/g, 'secretaria'], [/\bexec(ut)?\b/g, 'executiva'], [/\baprox\b/g, 'aproximacao'], [/\baudit\b/g, 'auditorio'],
+        [/\bconj\b/g, 'conjunto'], [/\bpran\b/g, 'prancheta'], [/\brod\b/g, 'rodizio'], [/\benc\b/g, 'encosto'], [/\b(ac|apoio de cabeca)\b/g, 'apoio encosto de cabeca'],
+        [/\b(s\/|sem\b)\s*/g, 'sem'], [/\b[cp]\/\s*/g, ' '],                // "sembraco" numa palavra só: quem procura "com braço" não acha
+        [/(^|[^\d.,])([1-9]) ?l(ug(ar(es)?)?)?\b/g, '$1$2lugares']];        // "3L" e "3 lugares" = "3lugares"
+    const porExtenso = s => POR_EXTENSO.reduce((t, [de, para]) => t.replace(de, para), norm(s));
+    // tira o plural e o masculino/feminino: "giratórias", "giratória" e "giratório" procuram a mesma coisa
+    const radical = t => {
+        const s = t.length < 4 ? t : t.replace(/oes$/, 'ao').replace(/([aeu])is$/, '$1l').replace(/ns$/, 'm').replace(/(..[rz])es$/, '$1').replace(/s$/, '');
+        return s.length > 4 ? s.replace(/[ao]$/, '') : s;
+    };
+    // palavras que não mudam o resultado
+    const SEM_EFEITO = new Set(('a o as os e de do da dos das em no na nos nas com para pra por que um uma tipo modelo modelos codigo cod linha linhas marca '
+        + 'cavaletti preco precos valor valores orcamento comprar quero movel moveis sala salas').split(' '));
+    // palavras que o cliente usa e o catálogo não: o ambiente, as categorias ou a palavra do catálogo que responde por elas.
+    // "mostra" é a explicação que aparece na tela quando a ligação não é óbvia; "junto" só liga se a busca também falar de cadeira.
+    const CLIENTE_DIZ = [
+        { diz: /^(escritori|trabalh)/, ambiente: 'trabalho' },
+        { diz: /^(estud|ergonomic|home$|office$)/, ambiente: 'trabalho', mostra: 'as cadeiras para estações de trabalho' },
+        { diz: /^comput/, junto: /\b(cadeira|poltrona)/, ambiente: 'trabalho', mostra: 'as cadeiras para estações de trabalho' },
+        { diz: /^(regula|ajust|altur)/, ambiente: 'trabalho', mostra: 'as cadeiras giratórias' },
+        { diz: /^(diretori|presidenci|gerent|gerenci|chef)/, cats: ['Cadeiras Diretor', 'Cadeiras Presidente', 'Cadeiras Executiva'], mostra: 'as cadeiras diretor, presidente e executivas' },
+        { diz: /^(recepca|esper)/, ambiente: 'espera' },
+        { diz: /^reunia/, ambiente: 'reuniao' },
+        { diz: /^(visit|client|atendiment|interlocutor)/, ambiente: 'reuniao', mostra: 'as cadeiras fixas e de aproximação' },
+        { diz: /^(alt[ao]|balca|bar|copa|cozinh|bistr)$/, cats: ['Banquetas e Mochos', 'Cadeiras Caixa'], mostra: 'as banquetas e as cadeiras caixa' },
+        { diz: /^rodinh$/, catalogo: /\brodizio/ },
+        { diz: /^universitari/, catalogo: /\bprancheta/, mostra: 'os modelos com prancheta' },
+        { diz: /^sembrac/, nota: 'Algumas fotos mostram o braço: escolha a versão sem braço na página do modelo.' },
+    ];
+    // Versão sem braço que a tabela não diz com todas as letras: a mesma descrição existe com e sem o trecho "Braço …"
+    const temSemBraco = p => {
+        const ds = p.variacoes.map(v => norm(v.descricao).split(/\s*,\s*/)), todas = new Set(ds.map(d => d.join()));
+        return ds.some(d => d.some(x => x.startsWith('braco')) && todas.has(d.filter(x => !x.startsWith('braco')).join()));
+    };
+    // Tecidos e cores de um modelo, como palavras de busca (CEC = couro ecológico, PP = polipropileno)
+    const tipoRevest = r => /^PP/.test(r) ? 'polipropileno' : /^(Tela|Plástico|Lâmina)/.test(r) ? '' : /^CEC/.test(r) ? 'estofado couro ecologico' : /^(Vinil|Couro)/.test(r) ? 'estofado' : 'estofado tecido';
+    const textoCores = p => norm([...(p.revestimentos || []), ...(p.telas || [])].map(r => [r, tipoRevest(r), ...(D.revestimentos[r] || []).map(c => c.nome)].join(' ')).join(' '));
+    let indice = null;   // montado na primeira busca
+
+    // Devolve { lista, notas }: os modelos achados, os mais parecidos primeiro, e o que o cliente precisa saber sobre o resultado.
     function buscar(q) {
-        const toks = norm(q).split(/\s+/).filter(Boolean);
-        if (!toks.length) return [];
-        return P.filter(p => {
-            const texto = norm([p.name, p.line, p.category, ...p.variacoes.map(v => v.descricao)].join(' '));
-            const mod = (p.code || '').replace(/\D/g, '');
-            return toks.every(t => {
-                const dig = t.replace(/[.\-]/g, '');
-                if (/^\d+$/.test(dig)) {
-                    // número: começo do nº do modelo ou número inteiro na descrição (não pedaço de outro número);
-                    // dentro do código Cavaletti só a partir de 8 dígitos, para "1001" não achar códigos que só contêm esses dígitos
-                    return mod.startsWith(dig) || (dig.length >= 8 && p.variacoes.some(v => norm(v.codigo).includes(dig)))
-                        || new RegExp('(^|\\D)' + dig + '(\\D|$)').test(texto.replace(/(\d)\.(\d{3})/g, '$1$2'));
-                }
-                if (/^[a-z]\d/.test(t)) return p.variacoes.some(v => norm(v.codigo).includes(t));
-                return texto.includes(t);
-            });
-        }).sort((a, b) => (!!b.image - !!a.image));
+        indice = indice || P.map(p => ({
+            p, mod: (p.code || '').replace(/\D/g, ''), codigos: p.variacoes.map(v => norm(v.codigo)).join(' '),
+            linha: norm(p.line).split(/[^a-z0-9]+/), nome: porExtenso([p.name, p.line, p.category].join(' ')),
+            texto: porExtenso([p.name, p.line, p.category, ...p.variacoes.map(v => v.descricao)].join(' ; ')).replace(/(\d)\.(\d{3})/g, '$1$2') + (temSemBraco(p) ? ' ; sembraco' : ''),
+            cores: textoCores(p),
+        }));
+        const linhasDoSite = new Set(indice.flatMap(x => x.linha));
+        // as palavras como o cliente digitou, entre aspas: “home office”, “altos” e “balcão”
+        const aspas = ws => {
+            const e = ws.map(w => q.split(/\s+/).find(d => norm(d).includes(w.t.slice(0, 5))) || w.t.replace(/^(\d)lugares$/, '$1 lugares')), junto = e.join(' ');
+            return `“${q.includes(junto) ? junto : e.join('” e “')}”`;
+        };
+        const frase = porExtenso(q), digitado = frase.replace(/(\d)[.\-](?=\d)/g, '$1').replace(/\b(\d{4,5})([a-z])/g, '$1 $2').split(/[^a-z0-9]+/).filter(Boolean);
+        // nº de modelo completo manda: o resto do que foi digitado ou colado ("8103 SRE azul") não pode esconder o modelo
+        const exatos = indice.filter(x => x.mod.length >= 4 && digitado.includes(x.mod));
+        if (exatos.length) return { lista: exatos.map(x => x.p), notas: [] };
+        let palavras = digitado.filter(t => !SEM_EFEITO.has(t)).map(t => {
+            const r = radical(t), comeca = new RegExp('\\b' + r), inteira = new RegExp('\\b' + t + '\\b');
+            // número: começo do nº do modelo ou número inteiro na descrição (não pedaço de outro número);
+            // dentro do código Cavaletti só a partir de 8 dígitos, para "1001" não achar códigos que só contêm esses dígitos
+            if (/^\d+$/.test(t)) return { t, comeca: inteira, tem: x => x.mod.startsWith(t) || inteira.test(x.texto) || (t.length >= 8 && x.codigos.includes(t)) };
+            if (linhasDoSite.has(t)) return { t, comeca: inteira, tem: x => inteira.test(x.texto) };
+            if (/^[a-z]{1,2}\d/.test(t)) return { t, comeca, tem: x => x.codigos.includes(t) || inteira.test(x.texto) };
+            const c = CLIENTE_DIZ.find(d => d.diz.test(r) && (!d.junto || d.junto.test(frase))) || {}, cats = c.cats || (c.ambiente ? AMBIENTES.find(a => a.id === c.ambiente).cats : []);
+            const noTexto = x => comeca.test(x.texto) || cats.includes(x.p.category) || !!(c.catalogo && c.catalogo.test(x.texto));
+            const w = { t, r, comeca, tipos: cats.length > 0, mostra: c.mostra, nota: c.nota, noTexto, tem: x => noTexto(x) || comeca.test(x.cores) };
+            if (!indice.some(w.tem)) { w.tem = x => x.texto.includes(t); w.fora = !indice.some(w.tem); }   // no meio da palavra ("net" em "NewNet") ou fora do catálogo
+            return w;
+        });
+        const fora = palavras.filter(w => w.fora), notas = [];
+        if (!digitado.length || (palavras.length && fora.length === palavras.length)) return { lista: [], notas };
+        palavras = palavras.filter(w => !w.fora);
+        if (palavras.some(w => w.tipos)) palavras = palavras.filter(w => w.r !== 'cadeir');   // "cadeira para recepção" é tudo o que há para recepção
+        let achados = indice.filter(x => palavras.every(w => w.tem(x)));
+        const tipos = palavras.filter(w => w.tipos), resto = palavras.filter(w => !w.tipos);
+        if (!achados.length && tipos.length) {   // "sofá para recepção": vale o sofá. "escritório e recepção": valem os dois
+            achados = indice.filter(x => resto.length ? resto.every(w => w.tem(x)) && resto.some(w => w.comeca.test(x.nome)) : tipos.some(w => w.tem(x)));
+            if (resto.length && achados.length) { palavras = resto; notas.push(`Nenhum modelo junta tudo o que você escreveu: o resultado é sem ${aspas(tipos)}.`); }
+        }
+        const nota = x => palavras.reduce((s, w) => s + (x.linha.includes(w.t) ? 3 : w.comeca.test(x.nome) ? 2 : w.comeca.test(x.texto) ? 1 : 0), 0);   // linha, nome, descrição
+        if (fora.length) notas.push(`Não achamos ${aspas(fora)} no catálogo: o resultado é para o resto da busca.`);
+        new Set(palavras.map(w => w.mostra).filter(Boolean)).forEach(m => notas.push(`Para ${aspas(palavras.filter(w => w.mostra === m))}, mostramos ${m}.`));
+        palavras.forEach(w => { if (w.nota) notas.push(w.nota); });
+        if (palavras.some(w => w.noTexto && achados.some(x => !w.noTexto(x) && w.comeca.test(x.cores)))) notas.push('A cor e o revestimento você escolhe na página de cada modelo.');
+        return { lista: achados.map(x => ({ p: x.p, n: nota(x) })).sort((a, b) => b.n - a.n || !!b.p.image - !!a.p.image).map(x => x.p), notas: [...new Set(notas)] };
     }
 
     // ---------- pedaços comuns ----------
@@ -137,7 +219,7 @@
         if (cats.length < 2) return '';
         return `<div class="filtros"><div class="wrap" style="display:flex;gap:10px;flex-wrap:wrap">
             <a class="chip${ativo ? '' : ' ativo'}" href="${base('')}">Todos <small>${lista.length}</small></a>
-            ${cats.map(c => `<a class="chip${ativo === slug(c) ? ' ativo' : ''}" href="${base(slug(c))}">${esc(c)} <small>${cont[c]}</small></a>`).join('')}
+            ${cats.map(c => `<a class="chip${ativo === slug(c) ? ' ativo' : ''}" href="${base(slug(c))}">${esc(nomeCat(c))} <small>${cont[c]}</small></a>`).join('')}
         </div></div>`;
     }
 
@@ -330,10 +412,12 @@
         const q = param('q'), sl = param('linha'), amb = param('ambiente'), cat = param('cat'), ver = param('ver');
         const inicio = '<a href="index.html">Início</a>/';
         if (q) {
-            const res = buscar(q);
+            const { lista: res, notas } = buscar(q);
             document.title = `Busca: ${q} · Assistec`;
+            paraOGoogle('');
             app.innerHTML = cabecalho(`${inicio}<a href="catalogo.html">Coleções</a>/<span>Busca</span>`, 'Busca',
-                `<span>${plural(res.length, 'modelo encontrado', 'modelos encontrados')} para “${esc(q)}”</span>`, caixaBusca(q)) +
+                `<span>${plural(res.length, 'modelo encontrado', 'modelos encontrados')} para “${esc(q)}”</span>`,
+                caixaBusca(q) + (res.length && notas.length ? `<p class="dica-busca nota-busca">${notas.map(esc).join(' ')}</p>` : '')) +
                 `<div class="wrap">${res.length ? grade(res) : `<p class="sem-resultado">Nada encontrado. Confira o número do modelo ou <a class="link-seta" href="https://wa.me/${WHATS}?text=${encodeURIComponent('Olá! Procuro o modelo Cavaletti ' + q)}" target="_blank" rel="noopener">pergunte pelo WhatsApp ${seta}</a></p>`}</div>`;
             return;
         }
@@ -343,6 +427,7 @@
                 perguntaFora('a linha ' + sl.replace(/[^a-z0-9-]/gi, '').slice(0, 40)));
             const lista = cat ? l.itens.filter(p => slug(p.category) === cat) : l.itens;
             document.title = `Linha ${l.nome} · Cavaletti · Assistec`;
+            paraOGoogle(urlLinha(l.slug), `Linha ${l.nome} da Cavaletti: ${plural(l.itens.length, 'modelo', 'modelos')} (${l.cats.join(', ').toLowerCase()}). Monte o pedido de orçamento na Assistec, revenda autorizada em Rodeio Bonito/RS.`);
             app.innerHTML = cabecalho(`${inicio}<a href="catalogo.html">Coleções</a>/<span>${esc(l.nome)}</span>`, esc(l.nome),
                 `<span>${plural(l.itens.length, 'modelo', 'modelos')}</span><span>${esc(l.cats.join(' · '))}</span>`) +
                 filtrosDe(l.itens, cat, c => urlLinha(sl, c)) + `<div class="wrap">${grade(lista)}</div>`;
@@ -356,6 +441,7 @@
                 perguntaFora('modelos para ' + a.nome.toLowerCase()));
             const lista = cat ? todos.filter(p => slug(p.category) === cat) : todos;
             document.title = `${a.nome} · Cavaletti · Assistec`;
+            paraOGoogle(urlAmbiente(a.id), `${a.nome}: ${plural(todos.length, 'modelo', 'modelos')} Cavaletti. ${a.desc} Peça o orçamento à Assistec, revenda autorizada em Rodeio Bonito/RS.`);
             app.innerHTML = cabecalho(`${inicio}<a href="catalogo.html?ver=ambientes">Ambientes</a>/<span>${esc(a.nome)}</span>`, esc(a.nome),
                 `<span>${esc(a.desc)}</span><span>${plural(todos.length, 'modelo', 'modelos')}</span>`) +
                 filtrosDe(todos, cat, c => urlAmbiente(amb, c)) + `<div class="wrap">${grade(lista)}</div>`;
@@ -363,10 +449,12 @@
         }
         if (ver === 'ambientes') {
             document.title = 'Ambientes · Cavaletti · Assistec';
+            paraOGoogle('catalogo.html?ver=ambientes', 'Cadeiras, longarinas e banquetas Cavaletti por ambiente: estações de trabalho, reunião, recepção e lounge. Orçamento com a Assistec, em Rodeio Bonito/RS.');
             app.innerHTML = cabecalho(`${inicio}<span>Ambientes</span>`, 'Ambientes', '<span>Escolha o espaço que você vai montar.</span>') +
                 `<div class="wrap" style="padding-top:40px;padding-bottom:96px"><div class="ambientes">${ambientesDoSite().map(cartaoAmbiente).join('')}</div></div>`;
             return;
         }
+        paraOGoogle('catalogo.html');
         app.innerHTML = cabecalho(`${inicio}<span>Coleções</span>`, 'Coleções', `<span>${linhas.length} linhas Cavaletti · ${P.length} modelos</span>`, caixaBusca()) +
             `<div class="wrap"><div class="indice">${linhas.map(l => `
                 <a href="${urlLinha(l.slug)}"><span class="mini">${l.capa ? `<img src="${esc(l.capa.image)}" alt="" loading="lazy">` : ''}</span>
@@ -393,7 +481,7 @@
         const relacionados = (l ? l.itens : []).filter(x => x.id !== p.id).slice(0, 4);
 
         document.title = `${titulo(p)} · Linha ${p.line} · Cavaletti · Assistec`;
-        document.querySelector('meta[name="description"]')?.setAttribute('content',
+        paraOGoogle(urlProduto(p.id),
             `${titulo(p)} da linha ${p.line} (modelo ${p.code}) Cavaletti: configure estrutura, revestimento e cor e peça o orçamento à Assistec.`);
 
         app.innerHTML = `
@@ -408,7 +496,7 @@
                 <div class="produto-info">
                     <span class="rotulo">Linha ${esc(p.line)}</span>
                     <h1 class="display">${esc(titulo(p))}</h1>
-                    <div class="meta"><span>Modelo <b>${esc(p.code || '—')}</b></span><span>${esc(p.category)}</span><span>${plural(p.variacoes.length, 'configuração', 'configurações')}</span></div>
+                    <div class="meta"><span>Modelo <b>${esc(p.code || '—')}</b></span><span>${esc(nomeCat(p.category))}</span><span>${plural(p.variacoes.length, 'configuração', 'configurações')}</span></div>
                     <div class="original"><img src="img/cavaletti/marca/cavaletti-logo.png" alt="Cavaletti" width="38" height="35"><span><b>Produto original Cavaletti</b> com garantia de fábrica, vendido por revenda autorizada.</span></div>
                     <div id="conf"></div>
                     <div class="adicionar">
@@ -683,6 +771,7 @@
 
     // pergunta (opcional): texto que já vai escrito no WhatsApp, para quem procura algo que o site não mostra
     function naoAchou(msg, pergunta) {
+        paraOGoogle('');
         app.innerHTML = `<div class="wrap vazio"><h1 class="display" style="font-size:clamp(30px,4vw,48px);margin-bottom:12px">Não encontramos.</h1><p>${esc(msg)}</p>${caixaBusca()}
             <div style="margin-top:24px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><a class="btn btn-marinho" href="catalogo.html">Ver coleções</a>
             ${pergunta ? `<a class="btn btn-whats" href="https://wa.me/${WHATS}?text=${encodeURIComponent(pergunta)}" target="_blank" rel="noopener">Perguntar no WhatsApp</a>` : ''}</div></div>`;
@@ -709,6 +798,7 @@
         cookies.classList.remove('mostra');
     }));
     atualizaConta();
+    document.querySelectorAll('[data-ano]').forEach(e => { e.textContent = Math.max(+e.textContent, new Date().getFullYear()); });   // © do rodapé
 
     // ---------- dados ----------
     if (pagina === 'texto') return;
@@ -727,7 +817,7 @@
             itens.forEach(p => { cont[p.category] = (cont[p.category] || 0) + 1; });
             // capa da linha: de preferência uma cadeira/sofá, não mesa ou acessório
             const capa = itens.find(p => p.image && !['Mesas', 'Complementos'].includes(p.category)) || itens.find(p => p.image);
-            return { nome, slug: slug(nome), itens, capa, cats: Object.keys(cont).sort((a, b) => cont[b] - cont[a]) };
+            return { nome, slug: slug(nome), itens, capa, cats: Object.keys(cont).sort((a, b) => cont[b] - cont[a]).map(nomeCat) };   // cats: só para mostrar na tela
         }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
         ({ inicio: telaInicio, catalogo: telaCatalogo, produto: telaProduto, projeto: telaProjeto }[pagina] || telaInicio)();
         observa();

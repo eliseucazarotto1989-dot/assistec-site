@@ -12,6 +12,7 @@ Uso (dentro da pasta do site):
 Gera:
     catalog-data.json     produtos por modelo + revestimentos e cores
     product-images.json   galeria de fotos de cada produto
+    sitemap.xml           lista de páginas para o Google
     (fotos: só as originais da Cavaletti, baixadas antes por ferramentas/baixar_fotos_cavaletti.py)
 Depois rode ferramentas/conferir_site.py para checar a coerência.
 """
@@ -452,6 +453,19 @@ def gera(D, md5, falar=True):
     return dados, galeria
 
 
+def mapa_do_site(dados):
+    """Os endereços que o Google deve conhecer: os mesmos que cada página informa como o seu (paraOGoogle, no showroom.js)."""
+    with open(os.path.join(SITE, 'showroom.js'), encoding='utf-8') as f:
+        lista = re.search(r'const AMBIENTES = \[(.*?)\n    \];', f.read(), re.S)[1]
+    cats = {p['category'] for p in dados['products']}
+    ambientes = [i for i, cs in re.findall(r"\{ id: '(\w+)'.*?cats: \[(.*?)\]", lista, re.S) if cats & set(re.findall(r"'([^']+)'", cs))]
+    ends = ['', 'catalogo.html', 'catalogo.html?ver=ambientes'] + ['catalogo.html?ambiente=' + a for a in ambientes] \
+        + ['catalogo.html?linha=' + s for s in sorted({slug(p['line']) for p in dados['products']})] \
+        + ['produto.html?id=' + i for i in sorted(p['id'] for p in dados['products'])]
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' \
+        + ''.join(f'<url><loc>https://assistecrb.net/{e}</loc></url>\n' for e in ends) + '</urlset>\n'
+
+
 def main():
     caminho = sys.argv[1] if len(sys.argv) > 1 else PADRAO
     D, md5 = ler_montador(caminho)
@@ -460,6 +474,8 @@ def main():
         json.dump(dados, o, ensure_ascii=False, indent=1)
     with open(os.path.join(SITE, 'product-images.json'), 'w', encoding='utf-8') as o:
         json.dump(galeria, o, ensure_ascii=False)
+    with open(os.path.join(SITE, 'sitemap.xml'), 'w', encoding='utf-8') as o:
+        o.write(mapa_do_site(dados))
 
 
 if __name__ == '__main__':

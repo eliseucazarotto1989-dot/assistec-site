@@ -13,11 +13,12 @@ URL: www.assistecrb.net
 | `catalogo.html` | Colecoes e busca. `?linha=yon`, `?ambiente=trabalho`, `?ver=ambientes`, `?q=47301`, `&cat=` filtra categoria |
 | `produto.html` | Modelo Cavaletti (`?id=`): fotos, configurador (configuracao, estrutura, revestimento, cor, encosto) e "Adicionar ao projeto" |
 | `projeto.html` | Projeto de orcamento por ambiente (guardado no navegador): pede so nome e telefone, envia pelo WhatsApp (e grava em `pedidos_site` para o Montador) ou gera PDF |
-| `login.html` | Pagina de login/cadastro de usuarios |
+| `login.html` | Entrada com senha, so da equipe (o cadastro de clientes foi encerrado em dez/2026: o site nao pede CPF, CNPJ nem e-mail) |
 | `admin.html` | Painel administrativo (gerenciamento de produtos) |
 | `tecnico.html` | Painel tecnico interno (base de conhecimento para tecnicos) |
 | `privacidade.html` | Politica de Privacidade (LGPD) |
 | `termos.html` | Termos de Uso |
+| `404.html` | Aviso de pagina que nao existe. Topo e rodape iguais aos das outras paginas, com "/" na frente dos enderecos |
 
 ### Estilos
 | Arquivo | O que e |
@@ -25,10 +26,12 @@ URL: www.assistecrb.net
 | `showroom.css` | Aparencia das paginas publicas (Identidade 2026: marinho #0A1F44, azul #0057D9, ciano #00B4F0, fonte Saira) |
 | `styles.css` | Aparencia antiga, so para login.html, tecnico.html e admin.html (internas) |
 
+Ao mudar `showroom.css` ou `showroom.js`, aumentar o numero `?v=` nas 7 paginas publicas (index, catalogo, produto, projeto, privacidade, termos, 404); sem isso o cliente continua vendo a versao antiga.
+
 ### JavaScript
 | Arquivo | O que e |
 |---------|---------|
-| `auth.js` | Sistema de autenticacao (login, cadastro, sessao do usuario) |
+| `auth.js` | Sistema de autenticacao (login e sessao da equipe) |
 | `showroom.js` | Todas as telas publicas: le catalog-data.json, busca, configurador, projeto, mensagem do WhatsApp. Fotos de clientes: lista FOTOS_CLIENTES no topo |
 
 ### Dados
@@ -36,9 +39,17 @@ URL: www.assistecrb.net
 |---------|---------|
 | `catalog-data.json` | Produtos por modelo, revestimentos e cores. GERADO do catalogo oficial (Montador de Pedidos): nao editar a mao |
 | `product-images.json` | Galeria de fotos de cada produto. GERADO junto |
+| `sitemap.xml` | Lista de paginas para o Google. GERADO junto (o `robots.txt` aponta para ele) |
+| `_config.yml` | Impede o GitHub Pages de publicar este guia como pagina do site |
 | `ferramentas/gerar_catalogo.py` | Gera os dois arquivos acima a partir do Montador (so le o montador; nunca leva precos) |
 | `ferramentas/conferir_site.py` | Confere se o site esta coerente com o catalogo e sem precos |
 | `ferramentas/pedidos_site.sql` | Tabela `pedidos_site` no Supabase (rodar uma vez no SQL Editor): o site so envia; so conta admin le, no Montador (aba "Pedidos") |
+
+### Busca do site e Google (dez/2026)
+- A busca (`buscar`, em `showroom.js`) aceita as palavras do cliente. `POR_EXTENSO` desfaz as abreviacoes da tabela da Cavaletti (Girat. = giratoria, s/ Braco = sem braco);
+  `CLIENTE_DIZ` liga palavras que o catalogo nao usa (escritorio, recepcao, balcao, rodinha) ao ambiente ou a categoria certa. Palavra nova entra ali.
+- O nome das categorias nos dados nao muda (links `&cat=`, admin e postagens dependem dele); o plural certo aparece so na tela (`NOME_CAT`).
+- Cada pagina informa ao Google o proprio endereco (`paraOGoogle`): nunca por um `canonical` fixo em `produto.html` ou `catalogo.html`, que servem centenas de paginas.
 
 ### Pedidos do site -> Montador
 Ao tocar em "Enviar pelo WhatsApp", o site grava nome, telefone e itens (com `codigo`, `descricao`, `revK`/`corC`, `encK`/`encCorC`) em `pedidos_site`.
