@@ -13,12 +13,15 @@ Sai com código 1 se encontrar problema. Confere:
   4. revestimentos e cores do site são exatamente os do catálogo;
   5. nenhum preço, desconto ou custo aparece nos arquivos públicos do site;
   6. as fotos são as originais da Cavaletti e do modelo certo;
-  7. o mapa do site para o Google (sitemap.xml) tem exatamente as páginas de hoje.
+  7. as páginas prontas (modelo/, linha/, ambiente/, llms.txt, sitemap.xml...) são as de hoje e não têm preço;
+  8. o horário do rodapé é o mesmo da ficha da loja (index.html), que é o que as IAs leem.
 """
 import json, os, re, sys
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gerar_catalogo as G  # mesmas regras de leitura do gerador
+import paginas_prontas as PP
 
 SITE = G.SITE
 
@@ -126,12 +129,26 @@ def main():
     if sem_foto:
         avisos.append(f'{len(sem_foto)} produtos sem foto oficial no site da Cavaletti: ' + ', '.join(sem_foto[:15]) + (' …' if len(sem_foto) > 15 else ''))
 
-    # 7) mapa do site para o Google
-    mapa = os.path.join(SITE, 'sitemap.xml')
-    if not os.path.exists(mapa) or open(mapa, encoding='utf-8').read() != G.mapa_do_site(site):
-        erros.append('sitemap.xml não tem as páginas de hoje: rode ferramentas/gerar_catalogo.py.')
+    # 7) páginas prontas para os robôs das IAs e os buscadores
+    velhas = PP.confere(site)
+    if velhas:
+        erros.append(f'{len(velhas)} páginas prontas desatualizadas: rode ferramentas/paginas_prontas.py. ' + ', '.join(velhas[:10]))
+    prontas = PP.paginas(site)
+    for arq, txt in prontas.items():
+        valores = {float(x.replace('.', '').replace(',', '.')) for x in re.findall(r'\b\d{1,3}(?:\.\d{3})*,\d{2}\b', txt)}
+        if re.search(r'R\$', txt) or valores & precos:
+            erros.append(f'{arq}: tem "R$" ou valor no formato de preço')
+
+    # 8) horário: rodapé (Seg–Sex 8h–18h / Sáb 8h–12h) x ficha da loja
+    inicio = PP.le('index.html')
+    loja = PP.prepara(site)['loja']
+    curto = lambda h: h.lstrip('0').replace(':00', 'h').replace(':', 'h')
+    for o in loja['openingHoursSpecification']:
+        if f"{curto(o['opens'])}–{curto(o['closes'])}" not in inicio:
+            erros.append(f"index.html: o horário do rodapé não é o da ficha da loja ({o['opens']}–{o['closes']})")
 
     print(f"Site: {len(site['products'])} produtos, {len(no_site)} códigos Cavaletti, {len(site['revestimentos'])} revestimentos.")
+    print(f'{len(prontas)} arquivos prontos para os robôs das IAs e os buscadores.')
     print(f"Outros {so_montador} modelos do catálogo ficam só no Montador, pela regra aprovada (gerar_catalogo.py).")
     for a in avisos:
         print('AVISO:', a)

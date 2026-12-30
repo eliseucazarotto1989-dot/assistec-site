@@ -506,12 +506,19 @@ input, select, textarea { font: inherit; color: inherit; }
 .texto-legal { max-width: 820px; padding: 8px 0 110px; color: var(--marinho); font-size: 17px; }
 .texto-legal h1 { display: none; }   /* o título já aparece no cabeçalho da página */
 .texto-legal .legal-updated { display: none; }   /* a data já aparece no cabeçalho */
-.texto-legal h2 { font-size: 26px; font-weight: 650; font-stretch: 106%; letter-spacing: -.01em; margin: 44px 0 14px; }
-.texto-legal h3 { font-size: 19px; font-weight: 600; margin: 26px 0 10px; }
-.texto-legal p { margin-bottom: 14px; color: #263248; }
-.texto-legal ul { margin: 0 0 18px 22px; color: #263248; }
-.texto-legal li { margin-bottom: 6px; }
-.texto-legal a { color: var(--azul); text-decoration: underline; text-underline-offset: 3px; }
+.texto-legal h2, .ficha h2 { font-size: 26px; font-weight: 650; font-stretch: 106%; letter-spacing: -.01em; margin: 44px 0 14px; }
+.texto-legal h3, .ficha h3 { font-size: 19px; font-weight: 600; margin: 26px 0 10px; }
+.texto-legal p, .ficha p { margin-bottom: 14px; color: #263248; }
+.texto-legal ul, .ficha ul, .ficha ol { margin: 0 0 18px 22px; color: #263248; }
+.texto-legal li, .ficha li { margin-bottom: 6px; }
+.texto-legal a, .ficha a { color: var(--azul); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Página pronta (ferramentas/paginas_prontas.py): o texto que os robôs das IAs e os buscadores leem.
+   No navegador fica escondido, porque o showroom.js põe a tela no lugar dele; sem JavaScript, é ele que aparece ---------- */
+.js .ficha { display: none; }
+.ficha { padding-top: 40px; padding-bottom: 96px; font-size: 17px; }
+.ficha h1 { font-size: clamp(30px, 4vw, 48px); margin: 16px 0 20px; }
+.ficha figure { display: inline-block; width: 260px; margin: 0 16px 16px 0; font-size: 14px; vertical-align: top; }
 
 /* ---------- Botão flutuante do WhatsApp ---------- */
 .whats-flutuante {

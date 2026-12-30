@@ -16,8 +16,50 @@
     <meta property="og:description" content="Revenda autorizada Cavaletti em Rodeio Bonito/RS: cadeiras giratórias e fixas, longarinas, banquetas e poltronas, com pedido de orçamento por ambiente pelo WhatsApp. Também assistência técnica em informática.">
     <meta property="og:image" content="https://assistecrb.net/og-image.png">
     <link rel="preload" href="fonts/Saira-VF.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="stylesheet" href="showroom.css?v=7">
+    <link rel="stylesheet" href="showroom.css?v=8">
     <script>document.documentElement.classList.add('js');</script>
+    <!-- Ficha da loja para o Google e os robôs das IAs. As páginas prontas copiam daqui telefone, endereço e horário:
+         ao mudar um deles, mude também o rodapé e rode ferramentas/paginas_prontas.py. -->
+    <script type="application/ld+json">
+    {"@context": "https://schema.org", "@graph": [
+        {
+            "@type": ["FurnitureStore", "ComputerStore"],
+            "@id": "https://assistecrb.net/#loja",
+            "name": "Assistec Informática",
+            "url": "https://assistecrb.net/",
+            "description": "Revenda autorizada Cavaletti (cadeiras giratórias e fixas, longarinas, banquetas e poltronas) e assistência técnica em informática em Rodeio Bonito/RS e região, desde 2018.",
+            "image": "https://assistecrb.net/og-image.png",
+            "logo": "https://assistecrb.net/icon-512.png",
+            "telephone": "+55 55 3798-1003",
+            "email": "assistecrb@assistecrb.net",
+            "foundingDate": "2018",
+            "address": {"@type": "PostalAddress", "streetAddress": "Rua Assis Brasil, 67", "addressLocality": "Rodeio Bonito", "addressRegion": "RS", "postalCode": "98360-000", "addressCountry": "BR"},
+            "openingHoursSpecification": [
+                {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "08:00", "closes": "18:00"},
+                {"@type": "OpeningHoursSpecification", "dayOfWeek": "Saturday", "opens": "08:00", "closes": "12:00"}
+            ],
+            "areaServed": [{"@type": "City", "name": "Rodeio Bonito"}, {"@type": "Place", "name": "Alto Uruguai gaúcho"}],
+            "sameAs": ["https://www.instagram.com/assistecrb/", "https://www.facebook.com/assistecinf/"],
+            "brand": {"@type": "Brand", "name": "Cavaletti", "url": "https://www.cavaletti.com.br/"},
+            "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Coleções Cavaletti", "url": "https://assistecrb.net/catalogo.html"},
+            "makesOffer": [
+                {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Manutenção de computadores", "description": "Reparo preventivo e corretivo de desktops e notebooks"}},
+                {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Venda de equipamentos", "description": "Computadores, notebooks, impressoras e acessórios"}},
+                {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Automação comercial", "description": "PDV, impressoras fiscais e leitores de código"}},
+                {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "Suprimentos", "description": "Tintas, toners, cartuchos, cabos e periféricos"}}
+            ]
+        },
+        {
+            "@type": "WebSite",
+            "@id": "https://assistecrb.net/#site",
+            "url": "https://assistecrb.net/",
+            "name": "Assistec Informática",
+            "inLanguage": "pt-BR",
+            "publisher": {"@id": "https://assistecrb.net/#loja"},
+            "potentialAction": {"@type": "SearchAction", "target": "https://assistecrb.net/catalogo.html?q={busca}", "query-input": "required name=busca"}
+        }
+    ]}
+    </script>
 </head>
 <body data-pagina="inicio">
     <header class="topo" id="topo">
@@ -40,8 +82,95 @@
     </header>
 
     <main id="app" aria-live="polite">
-        <noscript><div class="wrap vazio"><h1 class="display" style="font-size:36px">Ative o JavaScript para ver o catálogo.</h1>
-        <p>Ou fale com a gente pelo <a href="https://wa.me/555537981003">WhatsApp (55) 3798-1003</a>.</p></div></noscript>
+        <!-- Texto para quem não roda o programa do site: robôs das IAs (ChatGPT, Claude, Perplexity...), Bing e navegador sem JavaScript.
+             No navegador, o showroom.js põe a tela de sempre no lugar dele. Ao mudar um texto em telaInicio ou placar (showroom.js), mude aqui também. -->
+        <article class="wrap ficha">
+            <h1 class="display">Assistec Informática: revenda autorizada Cavaletti e assistência técnica em Rodeio Bonito/RS</h1>
+            <p>Cadeiras giratórias e fixas, longarinas, banquetas e poltronas Cavaletti, com pedido de orçamento pelo WhatsApp, e assistência técnica em informática. Desde 2018 atendendo Rodeio Bonito e o Alto Uruguai gaúcho.</p>
+            <!-- pronto -->
+<h2>Contato e horário</h2>
+<ul>
+<li>Loja: Rua Assis Brasil, 67, Rodeio Bonito/RS, CEP 98360-000</li>
+<li>WhatsApp e telefone: <a href="https://wa.me/555537981003">(55) 3798-1003</a></li>
+<li>E-mail: <a href="mailto:assistecrb@assistecrb.net">assistecrb@assistecrb.net</a></li>
+<li>Horário: segunda a sexta, das 8h às 18h; sábado, das 8h às 12h</li>
+</ul>
+<h2>Cadeiras Cavaletti</h2>
+<p>São 244 modelos em 40 linhas no site, com configurações, códigos, revestimentos e cores. Produto original Cavaletti, com garantia de fábrica. O site não mostra preços: os valores são informados pela Assistec no orçamento, sem compromisso. A loja trabalha com a linha Cavaletti completa: o que não estiver no site, pergunte pelo WhatsApp.</p>
+<h3>Por ambiente</h3>
+<ul>
+<li><a href="ambiente/trabalho.html">Estações de trabalho</a>: Giratórias para o dia inteiro, do operacional ao presidente, e cadeiras caixa. 98 modelos.</li>
+<li><a href="ambiente/reuniao.html">Reunião e aproximação</a>: Cadeiras fixas e de aproximação para reunir e atender. 76 modelos.</li>
+<li><a href="ambiente/espera.html">Recepção e espera</a>: Longarinas e poltronas para quem chega. 25 modelos.</li>
+<li><a href="ambiente/lounge.html">Lounge e colaborativo</a>: Banquetas, poltronas e sofás para conversar e criar. 45 modelos.</li>
+</ul>
+<h3>Por linha</h3>
+<ul>
+<li><a href="linha/air.html">Linha Air</a>: 2 modelos (cadeiras giratórias, cadeiras de aproximação)</li>
+<li><a href="linha/artis.html">Linha Artis</a>: 3 modelos (cadeiras giratórias)</li>
+<li><a href="linha/aura.html">Linha Aura</a>: 2 modelos (cadeiras presidente, cadeiras giratórias)</li>
+<li><a href="linha/bee.html">Linha Bee</a>: 16 modelos (poltronas, cadeiras giratórias, cadeiras fixas, longarinas, banquetas e mochos)</li>
+<li><a href="linha/boldy.html">Linha Boldy</a>: 8 modelos (sofás e lounges, banquetas e mochos)</li>
+<li><a href="linha/box.html">Linha Box</a>: 5 modelos (sofás e lounges, poltronas de espera)</li>
+<li><a href="linha/box-four.html">Linha Box Four</a>: 2 modelos (banquetas e mochos, poltronas)</li>
+<li><a href="linha/c3.html">Linha C3</a>: 1 modelo (cadeiras presidente)</li>
+<li><a href="linha/c4.html">Linha C4</a>: 1 modelo (cadeiras presidente)</li>
+<li><a href="linha/coletiva.html">Linha Coletiva</a>: 4 modelos (cadeiras de aproximação, cadeiras fixas)</li>
+<li><a href="linha/duo.html">Linha Duo</a>: 7 modelos (poltronas, cadeiras giratórias, longarinas)</li>
+<li><a href="linha/essence.html">Linha Essence</a>: 3 modelos (cadeiras presidente, cadeiras de aproximação)</li>
+<li><a href="linha/flip.html">Linha Flip</a>: 4 modelos (cadeiras executivas, cadeiras de aproximação, longarinas, cadeiras caixa)</li>
+<li><a href="linha/float.html">Linha Float</a>: 1 modelo (sofás e lounges)</li>
+<li><a href="linha/fun.html">Linha Fun</a>: 4 modelos (banquetas e mochos)</li>
+<li><a href="linha/gamer.html">Linha Gamer</a>: 1 modelo (cadeiras presidente)</li>
+<li><a href="linha/go.html">Linha Go</a>: 4 modelos (cadeiras executivas, cadeiras de aproximação, longarinas, banquetas e mochos)</li>
+<li><a href="linha/idea.html">Linha Idea</a>: 6 modelos (cadeiras giratórias, cadeiras presidente, cadeiras fixas, cadeiras caixa, cadeiras de aproximação)</li>
+<li><a href="linha/joy.html">Linha Joy</a>: 2 modelos (cadeiras fixas, banquetas e mochos)</li>
+<li><a href="linha/leef.html">Linha Leef</a>: 1 modelo (cadeiras presidente)</li>
+<li><a href="linha/light.html">Linha Light</a>: 5 modelos (cadeiras giratórias, cadeiras presidente, cadeiras executivas)</li>
+<li><a href="linha/mais.html">Linha Mais</a>: 3 modelos (cadeiras presidente, cadeiras diretor, cadeiras de aproximação)</li>
+<li><a href="linha/master.html">Linha Master</a>: 3 modelos (cadeiras presidente, cadeiras diretor, cadeiras de aproximação)</li>
+<li><a href="linha/match.html">Linha Match</a>: 42 modelos (cadeiras fixas, cadeiras giratórias, banquetas e mochos)</li>
+<li><a href="linha/moov.html">Linha Moov</a>: 3 modelos (cadeiras executivas)</li>
+<li><a href="linha/newnet-soft.html">Linha NewNet / Soft</a>: 10 modelos (cadeiras de aproximação, cadeiras presidente, cadeiras diretor, cadeiras executivas, longarinas, cadeiras operacionais, cadeiras giratórias)</li>
+<li><a href="linha/prime.html">Linha Prime</a>: 7 modelos (cadeiras diretor, cadeiras presidente, cadeiras de aproximação)</li>
+<li><a href="linha/pro.html">Linha Pro</a>: 6 modelos (cadeiras presidente, cadeiras diretor, cadeiras de aproximação, cadeiras fixas, longarinas, cadeiras caixa)</li>
+<li><a href="linha/slim.html">Linha Slim</a>: 6 modelos (cadeiras de aproximação, cadeiras presidente, cadeiras diretor, cadeiras executivas, longarinas)</li>
+<li><a href="linha/solo.html">Linha Solo</a>: 3 modelos (poltronas, sofás e lounges)</li>
+<li><a href="linha/spin.html">Linha Spin</a>: 2 modelos (banquetas e mochos)</li>
+<li><a href="linha/spot.html">Linha Spot</a>: 3 modelos (poltronas de espera)</li>
+<li><a href="linha/start.html">Linha Start</a>: 19 modelos (cadeiras de aproximação, cadeiras giratórias, longarinas, cadeiras caixa, cadeiras executivas, cadeiras diretor, cadeiras presidente)</li>
+<li><a href="linha/start-plus.html">Linha Start Plus</a>: 13 modelos (longarinas, cadeiras de aproximação, cadeiras presidente, cadeiras diretor, cadeiras giratórias, cadeiras caixa, cadeiras executivas)</li>
+<li><a href="linha/stay.html">Linha Stay</a>: 7 modelos (cadeiras de aproximação, cadeiras giratórias, longarinas, banquetas e mochos)</li>
+<li><a href="linha/stilo.html">Linha Stilo</a>: 12 modelos (cadeiras de aproximação, longarinas, cadeiras caixa, cadeiras executivas, cadeiras operacionais)</li>
+<li><a href="linha/velo.html">Linha Vélo</a>: 2 modelos (cadeiras presidente, cadeiras de aproximação)</li>
+<li><a href="linha/viva.html">Linha Viva</a>: 12 modelos (cadeiras fixas, longarinas, cadeiras caixa, cadeiras giratórias, cadeiras operacionais, cadeiras de aproximação)</li>
+<li><a href="linha/way.html">Linha Way</a>: 3 modelos (cadeiras presidente, cadeiras diretor, cadeiras de aproximação)</li>
+<li><a href="linha/yon.html">Linha Yon</a>: 6 modelos (cadeiras de aproximação, cadeiras executivas, cadeiras operacionais)</li>
+</ul>
+<!-- /pronto -->
+            <h2>Como pedir um orçamento</h2>
+            <ol>
+                <li>Escolha e configure: estrutura, revestimento e cor de cada modelo, com o código oficial Cavaletti.</li>
+                <li>Separe por ambiente: “Recepção”, “Sala de reunião”, “Diretoria”… com a quantidade de cada um.</li>
+                <li>Envie com um toque: o pedido chega organizado no WhatsApp da loja, ou vira um PDF para compartilhar. O site pede só nome e telefone.</li>
+            </ol>
+            <h2 id="informatica">Informática</h2>
+            <ul>
+                <li>Manutenção de computadores: reparo preventivo e corretivo de desktops e notebooks</li>
+                <li>Venda de equipamentos: computadores, notebooks, impressoras e acessórios</li>
+                <li>Automação comercial: PDV, impressoras fiscais e leitores de código</li>
+                <li>Suprimentos: tintas, toners, cartuchos, cabos e periféricos</li>
+            </ul>
+            <h2>Sobre a Cavaletti</h2>
+            <ul>
+                <li>Faz cadeiras desde 1974, em uma fábrica de 108 mil m² em Erechim/RS</li>
+                <li>Qualidade certificada ISO 9001, com laboratório próprio de ensaios mecânicos</li>
+                <li>Resistência e durabilidade pelas diretrizes da ABNT NBR 13962 e ergonomia segundo a NR 17</li>
+                <li>Pintura com processo certificado e madeira com certificação FSC® e PEFC</li>
+                <li>40% da energia da fábrica é solar</li>
+                <li>Uma das principais marcas da América Latina</li>
+            </ul>
+        </article>
     </main>
 
     <footer class="rodape" id="contato">
@@ -91,6 +220,6 @@
         <button class="btn btn-marinho" data-consent="accepted">Aceitar</button>
     </div>
 
-    <script src="showroom.js?v=10"></script>
+    <script src="showroom.js?v=11"></script>
 </body>
 </html>

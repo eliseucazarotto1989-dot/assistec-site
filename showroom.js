@@ -25,17 +25,19 @@
     const plural = (n, s, pl) => `${n.toLocaleString('pt-BR')} ${n === 1 ? s : pl}`;
     const semFoto = p => `<div class="sem-foto"><div><b>${esc(p.line)}</b><span>Imagem em breve</span></div></div>`;
     const imgOu = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : semFoto(p);
-    const urlProduto = id => 'produto.html?id=' + encodeURIComponent(id);
-    const urlLinha = (sl, cat) => 'catalogo.html?linha=' + sl + (cat ? '&cat=' + cat : '');
-    const urlAmbiente = (id, cat) => 'catalogo.html?ambiente=' + id + (cat ? '&cat=' + cat : '');
-    const param = k => new URLSearchParams(location.search).get(k) || '';
+    // Cada modelo, linha e ambiente tem a sua página pronta (ferramentas/paginas_prontas.py), com o texto que os robôs das IAs leem.
+    // Os endereços antigos (produto.html?id=, catalogo.html?linha= e ?ambiente=) continuam abrindo a mesma tela.
+    const urlProduto = id => 'modelo/' + encodeURIComponent(id) + '.html';
+    const urlLinha = (sl, cat) => 'linha/' + sl + '.html' + (cat ? '?cat=' + cat : '');
+    const urlAmbiente = (id, cat) => 'ambiente/' + id + '.html' + (cat ? '?cat=' + cat : '');
+    const param = k => document.body.dataset[k] || new URLSearchParams(location.search).get(k) || '';   // a página pronta diz no <body> qual modelo ela é
     // Nome da categoria para mostrar na tela. Nos dados algumas vêm sem o plural, e os links &cat= usam o nome dos dados.
     const NOME_CAT = { 'Cadeiras Giratória': 'Cadeiras Giratórias', 'Cadeiras Operacional': 'Cadeiras Operacionais', 'Cadeiras Executiva': 'Cadeiras Executivas' };
     const nomeCat = c => NOME_CAT[c] || c;
-    // O que o Google lê de cada página. O mesmo arquivo (produto.html, catalogo.html) mostra centenas de páginas diferentes:
-    // cada uma informa aqui o seu endereço oficial e o seu resumo. Sem endereço, a página não deve aparecer na pesquisa (busca, modelo que não existe).
+    // O que o Google lê de cada página: o endereço oficial e o resumo. As páginas prontas já trazem os dois; nos endereços antigos,
+    // que servem centenas de páginas, eles entram aqui. Sem endereço, a página não deve aparecer na pesquisa (busca, modelo que não existe).
     function paraOGoogle(endereco, resumo) {
-        const el = document.createElement(endereco ? 'link' : 'meta');
+        const el = (endereco && document.querySelector('link[rel="canonical"]')) || document.createElement(endereco ? 'link' : 'meta');
         if (endereco) { el.rel = 'canonical'; el.href = 'https://assistecrb.net/' + endereco; } else { el.name = 'robots'; el.content = 'noindex'; }
         document.head.append(el);
         if (resumo) document.querySelector('meta[name="description"]')?.setAttribute('content', resumo);
@@ -482,7 +484,7 @@
 
         document.title = `${titulo(p)} · Linha ${p.line} · Cavaletti · Assistec`;
         paraOGoogle(urlProduto(p.id),
-            `${titulo(p)} da linha ${p.line} (modelo ${p.code}) Cavaletti: configure estrutura, revestimento e cor e peça o orçamento à Assistec.`);
+            `${titulo(p)} da linha ${p.line} (modelo ${p.code}) Cavaletti: configure estrutura, revestimento e cor e peça o orçamento à Assistec, revenda autorizada em Rodeio Bonito/RS.`);
 
         app.innerHTML = `
         <div class="wrap">
@@ -822,6 +824,7 @@
         ({ inicio: telaInicio, catalogo: telaCatalogo, produto: telaProduto, projeto: telaProjeto }[pagina] || telaInicio)();
         observa();
     }).catch(() => {
+        if (app.querySelector('.ficha')) { document.documentElement.classList.remove('js'); return; }   // sem o catálogo, mostra o texto da página pronta
         app.innerHTML = `<div class="wrap vazio"><h1 class="display" style="font-size:36px">Não foi possível carregar o catálogo.</h1><p>Tente atualizar a página ou fale com a gente pelo <a class="link-seta" href="https://wa.me/${WHATS}">WhatsApp</a>.</p></div>`;
     });
 })();
