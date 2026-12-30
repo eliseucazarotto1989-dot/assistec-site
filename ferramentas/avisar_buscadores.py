@@ -10,7 +10,7 @@ import json, os, re, sys, urllib.error, urllib.request
 
 SITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST, DESTINO = 'assistecrb.net', 'https://api.indexnow.org/indexnow'
-RESPOSTAS = {200: 'recebido', 202: 'recebido, falta o buscador conferir a chave', 403: 'a chave não foi aceita', 422: 'os endereços não são deste site', 429: 'avisos demais: tente amanhã'}
+RESPOSTAS = {200: 'recebido', 202: 'recebido, falta o buscador conferir a chave', 403: 'a chave ainda não foi aceita; espere uns 2 minutos e rode de novo (na primeira vez foi assim)', 422: 'os endereços não são deste site', 429: 'avisos demais: tente amanhã'}
 
 
 def main():
