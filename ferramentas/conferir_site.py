@@ -14,7 +14,8 @@ Sai com código 1 se encontrar problema. Confere:
   5. nenhum preço, desconto ou custo aparece nos arquivos públicos do site;
   6. as fotos são as originais da Cavaletti e do modelo certo;
   7. as páginas prontas (modelo/, linha/, ambiente/, llms.txt, sitemap.xml...) são as de hoje e não têm preço;
-  8. o horário do rodapé é o mesmo da ficha da loja (index.html), que é o que as IAs leem.
+  8. o horário do rodapé é o mesmo da ficha da loja (index.html), que é o que as IAs leem;
+  9. a página da cadeira (pasta monte/) foi feita deste catálogo, tem todas as imagens que usa e não tem preço.
 """
 import json, os, re, sys
 
@@ -24,6 +25,61 @@ import gerar_catalogo as G  # mesmas regras de leitura do gerador
 import paginas_prontas as PP
 
 SITE = G.SITE
+
+
+def pagina_da_cadeira(site, md5):
+    """O que está errado na pasta monte/ (dados e imagens que o monte.js usa na página de cada modelo)."""
+    pasta, erros = os.path.join(SITE, 'monte'), []
+    ler = lambda a: json.load(open(os.path.join(pasta, *a.split('/')), encoding='utf-8'))
+    tem = {os.path.relpath(os.path.join(r, a), pasta).replace(os.sep, '/') for r, _, arqs in os.walk(pasta) for a in arqs}
+    ids = {p['id'] for p in site['products']}
+    if {'origem.json', 'cores.json'} - tem:
+        return ['a página da cadeira está sem a pasta monte/: rode ferramentas/gerar_catalogo.py.']
+    if ler('origem.json') != {'montador': md5, 'catalogo': G.assinatura(site)}:
+        erros.append('a página da cadeira (monte/) não é deste catálogo: rode ferramentas/gerar_catalogo.py.')
+    fichas = {a[2:-5] for a in tem if a.startswith('m/')}
+    if fichas != ids:
+        erros.append('a página da cadeira tem modelo a mais ou a menos: ' + ', '.join(sorted(fichas ^ ids)[:10]))
+    cores = ler('cores.json')
+    usa = {'origem.json', 'cores.json'} | {f'amostra/{n}.jpg' for c in cores.values() for n in c.get('a', {}).values()}
+
+    def camadas(f):
+        """As imagens de uma foto: a parte fixa, uma para cada parte que troca de cor e, quando há, a do encosto em outra cor."""
+        if 'p' not in f:
+            return set()
+        n = f"{'braco' if f.get('cena') else 'foto'}/{f.get('u', f['i'])}_"
+        return {f'{n}{k}.webp' for k in ['base'] + [q['k'] for q in f['p']] + ['enc'] * bool(f.get('enc')) + ['foto'] * bool(f.get('cena') and f.get('r'))}
+    for i in sorted(fichas & ids):
+        d = ler(f'm/{i}.json')
+        usa.add(f'm/{i}.json')
+        usa |= {x + '.webp' for x in re.findall(r'"((?:peca|cad)/[^"]+)"', json.dumps(d, ensure_ascii=False))}
+        cenas = []
+        if d.get('mb'):
+            usa.add(f'braco/{i}.json')
+            cenas = ler(f'braco/{i}.json')['cenas'] if f'braco/{i}.json' in tem else []
+        for f in d['fotos'] + cenas:
+            usa |= camadas(f)
+        if d.get('bb'):
+            usa.add(f'base/{i}.json')
+            for foto, x in (ler(f'base/{i}.json')['f'] if f'base/{i}.json' in tem else {}).items():
+                for k, r in x.get('o', {}).items():
+                    if 'b' in r:
+                        usa |= {f'base/{foto}_{k}{fim}.webp' for fim in ['', '_e'][:1 + bool(r.get('e'))]}
+    if usa - tem:
+        erros.append(f'faltam {len(usa - tem)} arquivos em monte/: ' + ', '.join(sorted(usa - tem)[:10]))
+    if tem - usa:
+        erros.append(f'sobram {len(tem - usa)} arquivos em monte/ que nenhuma página usa: ' + ', '.join(sorted(tem - usa)[:10]))
+
+    def textos(x):
+        """Só o que está escrito (nomes dos campos e textos): as listas de números são medidas da foto."""
+        if isinstance(x, dict):
+            return [t for k, v in x.items() for t in [k] + textos(v)]
+        return [t for v in x for t in textos(v)] if isinstance(x, list) else [x] if isinstance(x, str) else []
+    for a in sorted(tem):
+        ruim = next((t for t in textos(ler(a)) if re.search(r'R\$|\b(pre[cç]o|price|desconto|custo|acrescer)|\d,\d\d(?!\d)', t, re.I)), None) if a.endswith('.json') else None
+        if ruim:
+            erros.append(f'monte/{a}: tem preço ou valor no texto')
+    return erros
 
 
 def main():
@@ -99,7 +155,7 @@ def main():
 
     # 5) nenhum preço nos arquivos públicos
     publicos = ['catalog-data.json', 'product-images.json', 'index.html', 'catalogo.html', 'produto.html', 'projeto.html',
-                'privacidade.html', 'termos.html', '404.html', 'login.html', 'showroom.js']
+                'privacidade.html', 'termos.html', '404.html', 'login.html', 'showroom.js', 'monte.js']
     for arq in publicos:
         txt = open(os.path.join(SITE, arq), encoding='utf-8').read()
         if arq.endswith('.json'):
@@ -146,6 +202,9 @@ def main():
     for o in loja['openingHoursSpecification']:
         if f"{curto(o['opens'])}–{curto(o['closes'])}" not in inicio:
             erros.append(f"index.html: o horário do rodapé não é o da ficha da loja ({o['opens']}–{o['closes']})")
+
+    # 9) página da cadeira
+    erros += pagina_da_cadeira(site, md5)
 
     print(f"Site: {len(site['products'])} produtos, {len(no_site)} códigos Cavaletti, {len(site['revestimentos'])} revestimentos.")
     print(f'{len(prontas)} arquivos prontos para os robôs das IAs e os buscadores.')

@@ -79,15 +79,19 @@
                 return pr;
             } catch { return this.novo(); }
         },
-        salvar(pr) { try { localStorage.setItem(CHAVE, JSON.stringify(pr)); } catch { } atualizaConta(); },
+        salvar(pr) {
+            // sem espaço no navegador: guarda o pedido sem os retratos, para nenhum item se perder
+            try { localStorage.setItem(CHAVE, JSON.stringify(pr)); } catch { try { localStorage.setItem(CHAVE, JSON.stringify(pr, (k, v) => k === 'mini' ? undefined : v)); } catch { } }
+            atualizaConta();
+        },
         total: pr => pr.ambientes.reduce((t, a) => t + a.itens.reduce((s, i) => s + i.qtd, 0), 0),
-        adicionar(nomeAmb, pid, qtd, conf) {
+        adicionar(nomeAmb, pid, qtd, conf, mini) {
             const pr = this.ler();
             let amb = pr.ambientes.find(a => a.nome.toLowerCase() === nomeAmb.toLowerCase());
             if (!amb) { amb = { id: 'a' + Date.now().toString(36), nome: nomeAmb, itens: [] }; pr.ambientes.push(amb); }
             const chave = JSON.stringify(conf);
             const igual = amb.itens.find(i => i.pid === pid && JSON.stringify(i.conf) === chave);
-            if (igual) igual.qtd += qtd; else amb.itens.push({ pid, qtd, conf });
+            if (igual) igual.qtd += qtd; else amb.itens.push({ pid, qtd, conf, ...(mini ? { mini } : {}) });
             this.salvar(pr);
             return amb;
         },
@@ -101,9 +105,9 @@
     }
 
     let toastTimer;
-    function aviso(p, amb, qtd) {
+    function aviso(p, amb, qtd, mini) {
         const t = document.getElementById('toast');
-        t.innerHTML = `${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}
+        t.innerHTML = `${mini || p.image ? `<img src="${esc(mini || p.image)}" alt="">` : ''}
             <div><b>${qtd}× ${esc(titulo(p))}</b><small>adicionado em “${esc(amb.nome)}”</small></div>
             <a href="projeto.html">Ver pedido</a>`;
         t.classList.add('mostra');
@@ -533,7 +537,9 @@
         const corDe = (rev, k) => { const c = cores(rev).find(c => chaveCor(c) === k); return c ? nomeCor(c) : ''; };
         const codCor = (rev, k) => { const c = cores(rev).find(c => chaveCor(c) === k); return c ? (c.codigo || c.nome) : ''; };
 
+        let monte = null;   // tela nova (monte.js): cores por parte, peças com foto e acessórios
         function escolha() {
+            if (monte) return monte.escolha();
             const v = st.v >= 0 ? p.variacoes[st.v] : null;
             return {
                 descricao: v ? v.descricao : '', codigo: v ? v.codigo : '', estrutura: st.estrutura,
@@ -571,15 +577,18 @@
             if (revest.length && (!st.revest || !st.cor)) falta.push(temRev ? 'revestimento e cor' : 'encosto e cor');
             if (encostos.length && (!st.encosto || !st.encostoCor)) falta.push('encosto e cor');
             document.getElementById('falta').textContent = falta.length ? 'Falta escolher: ' + falta.join(', ') + '. Se preferir, adicione assim mesmo e a gente ajuda a definir.' : 'Tudo escolhido.';
+            perguntar();
+        }
+        function perguntar() {
             const e = escolha();
-            const msg = [`Olá! Tenho uma dúvida sobre o modelo ${p.code} — ${titulo(p)} (Linha ${p.line}).`, e.descricao && `Configuração: ${e.descricao}${e.codigo ? ' (cód. ' + e.codigo + ')' : ''}`, resumoConf(e)].filter(Boolean).join('\n');
+            const msg = [`Olá! Tenho uma dúvida sobre o modelo ${p.code} — ${titulo(p)} (Linha ${p.line}).`, e.descricao && `Configuração: ${e.descricao}${e.codigo ? ' (cód. ' + e.codigo + ')' : ''}`, resumoConf(e), ...acessorios(e).map(a => '+ ' + a)].filter(Boolean).join('\n');
             document.getElementById('perguntar').href = `https://wa.me/${WHATS}?text=${encodeURIComponent(msg + '\n' + location.href)}`;
         }
 
         const conf = document.getElementById('conf');
-        conf.addEventListener('change', e => { if (e.target.id === 'selVar') { st.v = +e.target.value; desenha(); } });
+        conf.addEventListener('change', e => { if (!monte && e.target.id === 'selVar') { st.v = +e.target.value; desenha(); } });
         conf.addEventListener('click', e => {
-            const b = e.target.closest('button'); if (!b) return;
+            const b = e.target.closest('button'); if (!b || monte) return;
             if (b.dataset.est) st.estrutura = b.dataset.est;
             if (b.dataset.rev) { if (st.revest !== b.dataset.rev) st.cor = ''; st.revest = b.dataset.rev; }
             if (b.dataset.cor) st.cor = b.dataset.cor;
@@ -593,15 +602,24 @@
         document.getElementById('btnAdd').addEventListener('click', () => {
             const nomeAmb = document.getElementById('ambNome').value.trim() || 'Geral';
             const qtd = Math.max(1, +document.getElementById('qtd').value || 1);
-            aviso(p, Projeto.adicionar(nomeAmb, p.id, qtd, escolha()), qtd);
+            const mini = monte ? monte.mini() : '';
+            aviso(p, Projeto.adicionar(nomeAmb, p.id, qtd, escolha(), mini), qtd, mini);
         });
-        desenha();
+        if (window.Monte) {
+            conf.innerHTML = '<p class="nota" style="padding:26px 0" role="status">Abrindo as cores e as peças…</p>';
+            Monte.abre({ p, galeria: app.querySelector('.produto-galeria'), conf, falta: document.getElementById('falta'), aoMudar: () => { if (monte) perguntar(); } })
+                .then(m => { if (m) { monte = m; perguntar(); } else desenha(); });
+        } else desenha();
     }
 
     // ---------- projeto ----------
     function resumoConf(c) {
-        return [c.estrutura && 'Estrutura ' + c.estrutura, c.revest && (c.revest + (c.cor ? ' ' + c.cor : '')), c.encosto && ('Encosto ' + c.encosto + (c.encostoCor ? ' ' + c.encostoCor : ''))].filter(Boolean).join(' · ');
+        return [c.pecas, (c.corEst || c.estrutura) && 'Estrutura ' + (c.corEst || c.estrutura) + (c.tinta ? ' na cor ' + c.tinta : ''), !c.corEst && !c.estrutura && c.tinta && 'Estrutura na cor ' + c.tinta,
+            c.revest && ((c.doisA ? c.doisA + ' em ' : '') + c.revest + (c.cor ? ' ' + c.cor : '')), c.dois, c.concha && 'Concha ' + c.concha,
+            c.encosto && ('Encosto ' + c.encosto + (c.encostoCor ? ' ' + c.encostoCor : ''))].filter(Boolean).join(' · ');
     }
+    // acessórios escolhidos na tela nova: nome oficial, código e, quando é peça à parte, quantas no pedido todo
+    const acessorios = c => (c.extras || []).map(x => x.d + (x.c ? ' (cód. ' + x.c + ')' : '') + (x.q ? ' — ' + plural(x.q, 'unidade', 'unidades') + ' no pedido' : ''));
 
     function telaProjeto() {
         const pr = Projeto.ler();
@@ -631,10 +649,11 @@
                     <div class="amb-bloco-cab"><input value="${esc(a.nome)}" data-renomear="${a.id}" aria-label="Nome do ambiente"><small>${plural(a.itens.reduce((s, i) => s + i.qtd, 0), 'peça', 'peças')}</small></div>
                     ${a.itens.map((it, k) => { const p = porId[it.pid]; if (!p) return ''; return `
                     <div class="item-proj">
-                        <a class="mini" href="${urlProduto(p.id)}">${p.image ? `<img src="${esc(p.image)}" alt="">` : ''}</a>
+                        <a class="mini" href="${urlProduto(p.id)}">${it.mini || p.image ? `<img src="${esc(it.mini || p.image)}" alt="">` : ''}</a>
                         <div><h4>${esc(titulo(p))}</h4>
                             <div class="esc">Modelo ${esc(p.code)} · Linha ${esc(p.line)}${it.conf.codigo ? ' · Cód. ' + esc(it.conf.codigo) : ''}</div>
-                            <div class="esc">${esc(resumoConf(it.conf) || 'Configuração a definir com a Assistec')}</div></div>
+                            ${it.conf.descricao && window.Monte ? `<div class="esc">${esc(it.conf.descricao)}</div>` : ''}<div class="esc">${esc(resumoConf(it.conf) || 'Configuração a definir com a Assistec')}</div>
+                            ${acessorios(it.conf).map(a => `<div class="esc mt-ac">+ ${esc(a)}</div>`).join('')}</div>
                         <div class="acoes">
                             <div class="qtd-box"><button data-mais="${a.id}|${k}|-1" aria-label="Menos">−</button><input value="${it.qtd}" data-qtd="${a.id}|${k}" aria-label="Quantidade" inputmode="numeric"><button data-mais="${a.id}|${k}|1" aria-label="Mais">+</button></div>
                             <button class="remover" data-rem="${a.id}|${k}">Remover</button>
@@ -653,6 +672,7 @@
                 <button class="btn btn-whats btn-bloco" id="enviar">Enviar pelo WhatsApp</button>
                 <button class="btn btn-contorno btn-bloco" id="pdf">Baixar PDF do pedido</button>
                 <button class="remover" id="limpar" style="justify-self:center">Limpar pedido</button>
+                ${ambs.some(a => a.itens.some(i => /^data:/.test(i.mini || ''))) ? '<p class="nota">Nas fotos, a cor é ilustrativa. Confirme na amostra antes de fechar.</p>' : ''}
                 <p class="nota">A Cavaletti não permite preços no site: a Assistec responde com o orçamento completo.</p>
             </aside>
         </div></div>`;
@@ -727,6 +747,8 @@
                     i.revK || i.revest, i.corC || corDoTexto(i.cor), i.encK || i.encosto, i.encCorC || corDoTexto(i.encostoCor),
                     i.qtd, ambs.indexOf(limpo(i.amb).slice(0, 40))];
                 if (!i.descricao) c.push(i.modelo, i.nome);   // o cliente não escolheu a configuração: vai o modelo
+                const mais = [i.pecas, i.tintaC, i.conchaK, i.conchaC, i.doisK, i.doisC, (i.extras || []).map(x => (x.c || x.d) + (x.q ? '*' + x.q : '')).join('|')];
+                if (mais.some(Boolean)) { while (c.length < 12) c.push(''); c.push(...mais); }
                 linhas.push(c.map(limpo).join('\t'));
             });
             let bin = ''; new TextEncoder().encode(linhas.join('\n')).forEach(b => { bin += String.fromCharCode(b); });
@@ -764,6 +786,7 @@
                 l.push(`• ${it.qtd}× ${titulo(p)} — Modelo ${p.code} (Linha ${p.line})`);
                 if (it.conf.descricao) l.push(`   ${it.conf.descricao}${it.conf.codigo ? ' — cód. ' + it.conf.codigo : ''}`);
                 const r = resumoConf(it.conf); if (r) l.push('   ' + r);
+                acessorios(it.conf).forEach(a => l.push('   + ' + a));
             });
         });
         l.push('', `Total: ${Projeto.total(pr)} peças · enviado pelo site assistecrb.net`);

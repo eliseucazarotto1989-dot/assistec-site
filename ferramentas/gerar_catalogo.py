@@ -12,18 +12,21 @@ Uso (dentro da pasta do site):
 Gera:
     catalog-data.json     produtos por modelo + revestimentos e cores
     product-images.json   galeria de fotos de cada produto
+    monte/                dados da página da cadeira: partes, cores, peças e acessórios (feitos por gerar_monte.py, ver CADEIRA)
     modelo/, linha/, ambiente/, llms.txt, sitemap.xml e os trechos prontos do index.html e do catalogo.html
                           (feitos por ferramentas/paginas_prontas.py: o texto que os robôs das IAs e os buscadores leem)
     (fotos: só as originais da Cavaletti, baixadas antes por ferramentas/baixar_fotos_cavaletti.py)
 Depois rode ferramentas/conferir_site.py para checar a coerência.
 """
-import collections, datetime, hashlib, json, os, re, sys, unicodedata
+import collections, datetime, hashlib, json, os, re, subprocess, sys, unicodedata
 
 sys.dont_write_bytecode = True
 
 SITE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PADRAO = os.path.join(os.path.dirname(SITE), 'CAVALETTI CATALOGO NOVO', 'Montador de Pedidos Cavaletti.html')
 ANTIGO = os.path.join(SITE, 'ferramentas', 'site-antigo')   # dados do site antigo: só para reaproveitar a categoria de cada modelo
+# Quem faz a pasta monte/ (página da cadeira). Fica só neste computador, com os recortes das fotos: ver o LEIA-ME.txt de prototipo/site-novo
+CADEIRA = os.path.join(SITE, 'prototipo', 'site-novo', 'ferramentas', 'gerar_monte.py')
 
 
 def norm(s):
@@ -456,6 +459,22 @@ def gera(D, md5, falar=True):
     return dados, galeria
 
 
+def assinatura(dados):
+    """Resumo do que o catálogo do site tem (sem a data). O gerar_monte.py guarda em monte/origem.json e o conferir_site.py compara."""
+    return hashlib.md5(json.dumps([dados['products'], dados['revestimentos']], ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+
+
+def pagina_da_cadeira():
+    """Refaz os dados da página da cadeira (monte/) com o catálogo que acabou de ser gravado. As imagens não mudam aqui."""
+    if not os.path.exists(CADEIRA):
+        print('AVISO: a página da cadeira (monte/) NÃO foi refeita: a pasta prototipo/site-novo não está neste computador.')
+        return
+    r = subprocess.run([sys.executable, '-X', 'utf8', '-B', CADEIRA, 'dados'], capture_output=True, encoding='utf-8')
+    print('Página da cadeira:', (r.stdout.strip().splitlines() or ['sem resposta'])[0])
+    if r.returncode:                 # ex.: modelo ou foto nova, que ainda não tem recorte. O que estava em monte/ continua lá
+        print('AVISO: a página da cadeira (monte/) NÃO foi refeita. Motivo: ' + (r.stderr.strip().splitlines() or ['?'])[-1])
+
+
 def main():
     caminho = sys.argv[1] if len(sys.argv) > 1 else PADRAO
     D, md5 = ler_montador(caminho)
@@ -464,6 +483,7 @@ def main():
         json.dump(dados, o, ensure_ascii=False, indent=1)
     with open(os.path.join(SITE, 'product-images.json'), 'w', encoding='utf-8') as o:
         json.dump(galeria, o, ensure_ascii=False)
+    pagina_da_cadeira()
     import paginas_prontas          # aqui, e não no alto: ele também usa este arquivo
     paginas_prontas.grava(dados)
 

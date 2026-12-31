@@ -6,7 +6,8 @@ não rodam esse programa: viam só o topo e o rodapé, sem nenhuma cadeira. Com 
 endereço, título, foto e texto (e a prévia do link no WhatsApp mostra a cadeira certa).
 Para o cliente nada muda: a página pronta carrega o mesmo showroom.js, que põe a tela de sempre no lugar do texto.
 
-Tudo sai do catalog-data.json, que não tem preços. O topo e o rodapé vêm do produto.html e do catalogo.html;
+Tudo sai do catalog-data.json e, para as peças e os acessórios, de monte/m/<id>.json (os dados da página da cadeira);
+nenhum dos dois tem preços. O topo e o rodapé vêm do produto.html e do catalogo.html;
 telefone, endereço e horário vêm dos dados da loja no index.html (application/ld+json).
 
 Uso (dentro da pasta do site), quando mudar o topo, o rodapé, os dados da loja ou o número ?v=:
@@ -130,6 +131,41 @@ def cores(nome, c):
     return f'<b>{e(rotulo)}</b>: ' + ', '.join(e(x['nome'] + (f" ({x['codigo']})" if x['codigo'] else '')) for x in c['revest'].get(nome, []))
 
 
+def pecas_e_acessorios(p):
+    """O que a página da cadeira deixa escolher além do revestimento: peças, cor da estrutura, segunda cor e acessórios.
+    Mesmos nomes, códigos e explicações da tela (monte/m/<id>.json, feito por gerar_monte.py)."""
+    arq = f"monte/m/{p['id']}.json"
+    if not os.path.exists(os.path.join(SITE, arq)):
+        return []
+    d, linhas, blocos = json.loads(le(arq)), [], []
+
+    def item(x, nome=''):
+        b = d.get('bx', {}).get(x.get('b'))                     # a explicação dos braços é uma só, no balão da foto e aqui
+        texto = ' '.join(t for t in ([b['c']] + [m[1] for m in b['f']] if b else [x.get('e', '')]) + [x.get('ob', '')] if t)
+        return e(nome or x['t']) + (f" (código Cavaletti {e(x['c'])})" if x.get('c') else '') + (f': {e(texto)}' if texto else '')
+
+    def opcoes(titulo, itens):
+        textos = [item(x) for x in itens]
+        return f'<b>{e(titulo)}</b>: ' + ', '.join(textos) if all(': ' not in t for t in textos) else f'<b>{e(titulo)}</b>:\n' + lista(textos)
+    linhas += [f'<b>{e(f["n"])}</b>, em todas as configurações: {item(f)}' for f in d.get('fixo', []) if f['k'] not in ('est', 'cor')]
+    for f, quando in [(f, 'à escolha') for f in d['fac']] + [(f, 'conforme a configuração') for f in d.get('au', []) if f['k'] != 'tipo']:
+        itens = [x for x in f['o'] if x['t']]
+        if f['k'] not in ('est', 'cor') and itens:              # a estrutura vem logo abaixo, com as cores
+            linhas.append(opcoes(f"{f['n']}, {quando}", itens))
+    for x in d['pt']:
+        if x['k'] == 'e' and len(x['o']) > 1:
+            linhas.append(f'<b>{e(x["n"])}, cor à escolha</b>: ' + ', '.join(e(o['n'] + (f" ({o['cod']})" if o.get('cod') else '')) for o in x['o']))
+        if x.get('dois'):
+            a, b = x['dois']['a'].lower(), x['dois']['b'].lower()
+            linhas.append(f'<b>Duas cores</b>: {e(a)} em uma cor e {e(b)} em outra, do mesmo revestimento' + (', na versão Revestida Duas Cores' if 'se' in x['dois'] else ''))
+    if linhas:
+        blocos += ['<h2>Peças e opções</h2>', lista(linhas)]
+    if d.get('aces'):
+        oficial = lambda x: x['t'] + ' (' + ' ou '.join(dict.fromkeys(x['de'].values())) + ')' if 'de' in x else x['d']
+        blocos += ['<h2>Acessórios</h2>', lista(f'<b>{e(g["g"])}</b>:\n' + lista(item(x, oficial(x)) for x in g['i']) for g in d['aces'])]
+    return blocos
+
+
 # ---------- texto de cada tipo de página ----------
 def texto_modelo(p, l, c):
     fotos = ''.join(f'<figure><img src="{e(f["src"])}" alt="{e(p["name"])}" loading="lazy"><figcaption>{e(f["legenda"])}</figcaption></figure>\n' for f in p['fotos'])
@@ -148,9 +184,10 @@ def texto_modelo(p, l, c):
         blocos += ['<h2>Revestimentos e cores</h2>', lista(cores(r, c) for r in p['revestimentos'])]
     if p['telas']:
         blocos += ['<h2>Encosto e cores</h2>', lista(cores(r, c) for r in p['telas'])]
+    blocos += pecas_e_acessorios(p)
     blocos += ['<h2>Como pedir</h2>',
-               '<p>No navegador, esta página mostra o configurador: escolha configuração, estrutura, revestimento e cor, adicione ao pedido e envie pelo WhatsApp. '
-               'O pedido de orçamento pede só nome e telefone.</p>']
+               '<p>No navegador, esta página mostra a foto da cadeira para montar: escolha a cor de cada parte, as peças e os acessórios, adicione ao pedido e envie pelo WhatsApp. '
+               'O pedido de orçamento pede só nome e telefone. As cores na tela são ilustrativas: confirme na amostra antes de fechar.</p>']
     outros = [x for x in l['itens'] if x['id'] != p['id']]
     if outros:
         blocos += [f'<h2>Mais da linha {e(p["line"])}</h2>', lista(item_modelo(x, c) for x in outros)]
@@ -265,7 +302,9 @@ def resumo_txt(c):
          f'- [Coleções]({URL}catalogo.html): todas as linhas e modelos. A busca aceita modelo, código Cavaletti, cor ou uso: {URL}catalogo.html?q=47301',
          f'- [Monte seu pedido]({URL}projeto.html): junta os modelos escolhidos por ambiente e envia o pedido de orçamento pelo WhatsApp', '', '## Ambientes', '']
     l += [f"- [{a['nome']}]({URL}{url_ambiente(a)}): {a['desc']} {plural(len(a['itens']), 'modelo', 'modelos')}." for a in c['ambientes']]
-    l += ['', '## Linhas e modelos']
+    l += ['', '## Linhas e modelos', '',
+          'A página de cada modelo traz as configurações com o código Cavaletti, os revestimentos e as cores, as peças (braço, base, mecanismo, rodízio) e os acessórios. '
+          'No navegador, a foto da cadeira muda conforme a escolha do cliente; as cores na tela são ilustrativas.']
     for x in c['linhas']:
         l += ['', f"### [Linha {x['nome']}]({URL}{url_linha(x)})", '']
         l += [f"- [{titulo(p)}]({URL}{url_modelo(p)}): modelo {p['code']}, {c['cat'](p).lower()}, {plural(len(p['variacoes']), 'configuração', 'configurações')}" for p in x['itens']]

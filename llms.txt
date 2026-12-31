@@ -24,6 +24,8 @@
 
 ## Linhas e modelos
 
+A página de cada modelo traz as configurações com o código Cavaletti, os revestimentos e as cores, as peças (braço, base, mecanismo, rodízio) e os acessórios. No navegador, a foto da cadeira muda conforme a escolha do cliente; as cores na tela são ilustrativas.
+
 ### [Linha Air](https://assistecrb.net/linha/air.html)
 
 - [Poltrona Giratória Presidente 27001](https://assistecrb.net/modelo/air-27001.html): modelo 27.001, cadeiras giratórias, 39 configurações
