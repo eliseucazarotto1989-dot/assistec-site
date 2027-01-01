@@ -148,6 +148,8 @@
         { diz: /^(alt[ao]|balca|bar|copa|cozinh|bistr)$/, cats: ['Banquetas e Mochos', 'Cadeiras Caixa'], mostra: 'as banquetas e as cadeiras caixa' },
         { diz: /^rodinh$/, catalogo: /\brodizio/ },
         { diz: /^universitari/, catalogo: /\bprancheta/, mostra: 'os modelos com prancheta' },
+        { diz: /^(cabeceir|pescoc$)/, catalogo: /\bcabeca\b/, mostra: 'as cadeiras com apoio de cabeça' },
+        { diz: /^descans/, junto: /\bcabeca\b/, catalogo: /\bcabeca\b/ },
         { diz: /^sembrac/, nota: 'Algumas fotos mostram o braço: escolha a versão sem braço na página do modelo.' },
     ];
     // Versão sem braço que a tabela não diz com todas as letras: a mesma descrição existe com e sem o trecho "Braço …"
@@ -155,6 +157,8 @@
         const ds = p.variacoes.map(v => norm(v.descricao).split(/\s*,\s*/)), todas = new Set(ds.map(d => d.join()));
         return ds.some(d => d.some(x => x.startsWith('braco')) && todas.has(d.filter(x => !x.startsWith('braco')).join()));
     };
+    // Cadeiras em que o apoio de cabeça é acessório (Yon) ou vem no encosto L (Way): a descrição da tabela não fala dele
+    const COM_APOIO = /^(yon-47[123]01|way-19001)$/;
     // Tecidos e cores de um modelo, como palavras de busca (CEC = couro ecológico, PP = polipropileno)
     const tipoRevest = r => /^PP/.test(r) ? 'polipropileno' : /^(Tela|Plástico|Lâmina)/.test(r) ? '' : /^CEC/.test(r) ? 'estofado couro ecologico' : /^(Vinil|Couro)/.test(r) ? 'estofado' : 'estofado tecido';
     const textoCores = p => norm([...(p.revestimentos || []), ...(p.telas || [])].map(r => [r, tipoRevest(r), ...(D.revestimentos[r] || []).map(c => c.nome)].join(' ')).join(' '));
@@ -165,7 +169,7 @@
         indice = indice || P.map(p => ({
             p, mod: (p.code || '').replace(/\D/g, ''), codigos: p.variacoes.map(v => norm(v.codigo)).join(' '),
             linha: norm(p.line).split(/[^a-z0-9]+/), nome: porExtenso([p.name, p.line, p.category].join(' ')),
-            texto: porExtenso([p.name, p.line, p.category, ...p.variacoes.map(v => v.descricao)].join(' ; ')).replace(/(\d)\.(\d{3})/g, '$1$2') + (temSemBraco(p) ? ' ; sembraco' : ''),
+            texto: porExtenso([p.name, p.line, p.category, ...p.variacoes.map(v => v.descricao)].join(' ; ')).replace(/(\d)\.(\d{3})/g, '$1$2') + (temSemBraco(p) ? ' ; sembraco' : '') + (COM_APOIO.test(p.id) ? ' ; apoio encosto de cabeca' : ''),
             cores: textoCores(p),
         }));
         const linhasDoSite = new Set(indice.flatMap(x => x.linha));

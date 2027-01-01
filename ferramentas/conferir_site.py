@@ -46,7 +46,7 @@ def pagina_da_cadeira(site, md5):
     def camadas(f):
         """As imagens de uma foto: a parte fixa, uma para cada parte que troca de cor e, quando há, a do encosto em outra cor."""
         if 'p' not in f:
-            return set()
+            return {f"foto/{f['ct']}_foto.webp"} if 'ct' in f else set()          # ct: foto que não muda de cor, cortada rente
         n = f"{'braco' if f.get('cena') else 'foto'}/{f.get('u', f['i'])}_"
         return {f'{n}{k}.webp' for k in ['base'] + [q['k'] for q in f['p']] + ['enc'] * bool(f.get('enc')) + ['foto'] * bool(f.get('cena') and f.get('r'))}
     for i in sorted(fichas & ids):
@@ -65,6 +65,11 @@ def pagina_da_cadeira(site, md5):
                 for k, r in x.get('o', {}).items():
                     if 'b' in r:
                         usa |= {f'base/{foto}_{k}{fim}.webp' for fim in ['', '_e'][:1 + bool(r.get('e'))]}
+        if d.get('cb'):                                          # apoio de cabeça que entra e sai da foto
+            usa.add(f'cab/{i}.json')
+            for foto, x in (ler(f'cab/{i}.json')['f'] if f'cab/{i}.json' in tem else {}).items():
+                if x.get('b'):
+                    usa |= {f'cab/{foto}{fim}.webp' for fim in [''] + ['_' + k for k in x['m']]}
     if usa - tem:
         erros.append(f'faltam {len(usa - tem)} arquivos em monte/: ' + ', '.join(sorted(usa - tem)[:10]))
     if tem - usa:

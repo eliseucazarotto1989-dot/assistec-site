@@ -140,8 +140,8 @@ def pecas_e_acessorios(p):
     d, linhas, blocos = json.loads(le(arq)), [], []
 
     def item(x, nome=''):
-        b = d.get('bx', {}).get(x.get('b'))                     # a explicação dos braços é uma só, no balão da foto e aqui
-        texto = ' '.join(t for t in ([b['c']] + [m[1] for m in b['f']] if b else [x.get('e', '')]) + [x.get('ob', '')] if t)
+        b = d.get('bx', {}).get(x.get('b'))                     # a explicação dos braços e do apoio de cabeça é uma só, no balão da foto e aqui
+        texto = ' '.join(t for t in ([x.get('e') or b['c']] + [m[1] for m in b['f']] if b else [x.get('e', '')]) + [x.get('ob', '')] if t)
         return e(nome or x['t']) + (f" (código Cavaletti {e(x['c'])})" if x.get('c') else '') + (f': {e(texto)}' if texto else '')
 
     def opcoes(titulo, itens):

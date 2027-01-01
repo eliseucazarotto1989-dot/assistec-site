@@ -37,7 +37,7 @@ Depois rodar `python ferramentas/paginas_prontas.py`: as paginas prontas copiam 
 |---------|---------|
 | `auth.js` | Sistema de autenticacao (login e sessao da equipe) |
 | `showroom.js` | Todas as telas publicas: le catalog-data.json, busca, projeto, mensagem do WhatsApp e o configurador antigo (reserva). Fotos de clientes: lista FOTOS_CLIENTES no topo |
-| `monte.js` | Pagina da cadeira: cores por parte, pecas, acessorios, baloes, troca do braco e da base na foto (ver "Pagina da cadeira") |
+| `monte.js` | Pagina da cadeira: cores por parte, pecas, acessorios, baloes, troca do braco, da base e do apoio de cabeca na foto (ver "Pagina da cadeira") |
 
 ### Dados
 | Arquivo | O que e |
@@ -56,19 +56,20 @@ Depois rodar `python ferramentas/paginas_prontas.py`: as paginas prontas copiam 
 | `ferramentas/pedidos_site.sql` | Tabela `pedidos_site` no Supabase (rodar uma vez no SQL Editor): o site so envia; so conta admin le, no Montador (aba "Pedidos") |
 
 ### Pagina da cadeira (dez/2026)
-Na pagina de cada modelo o cliente monta a cadeira na foto: a cor de cada parte, o braco, a base, as outras pecas e os acessorios. O que esta na tela e o que vai no pedido.
+Na pagina de cada modelo o cliente monta a cadeira na foto: a cor de cada parte, o braco, a base, o apoio de cabeca, as outras pecas e os acessorios. O que esta na tela e o que vai no pedido.
 - `showroom.js` (`telaProduto`) chama o `monte.js`, que le `monte/m/<id>.json`, `monte/cores.json` e as imagens. Se algum deles nao abrir, aparece o configurador antigo.
   Para desligar tudo de uma vez: tirar as chamadas do `monte.js` de `produto.html` e `projeto.html`, rodar `paginas_prontas.py` e publicar.
 - So aparece o que a tabela aceita para aquele modelo. Quando uma escolha obriga outra a mudar, a pagina muda e diz qual e por que.
 - Nome e codigo da Cavaletti nunca mudam; a explicacao simples vai ao lado (textos em `textos.py`, so com o que esta em material da Cavaletti).
-- As cores saem da propria foto oficial, e as trocas de braco e de base sao montagens de fotos oficiais, nada gerado por IA. Os avisos "cor ilustrativa" e "Montagem com fotos oficiais da Cavaletti" ficam sempre.
+- As cores saem da propria foto oficial, e as trocas de braco, de base e de apoio de cabeca sao montagens de fotos oficiais, nada gerado por IA. Os avisos "cor ilustrativa" e "Montagem com fotos oficiais da Cavaletti" ficam sempre.
+- Capa estofada (acessorio) no Velo 42.101 e nas Go 34.003, 34.006 e 34.020: a Cavaletti fotografou com e sem, e a escolha troca a foto oficial. Foto que mostra a capa sem ela ter sido escolhida avisa que e acessorio.
 - As ferramentas, os recortes das fotos e os testes ficam so no computador da loja, em `prototipo/` (nao vai para o GitHub): ler o `prototipo/site-novo/LEIA-ME.txt` antes de mexer.
   `gerar_catalogo.py` refaz os dados sozinho. Modelo ou foto nova ainda sem recorte: ele avisa e nao refaz; ate la, o que ja estava no ar continua.
 - Testes: `prototipo/site-novo/testes/bateria.sh` (servidor "site-novo", http://localhost:8092, mostra o site da pasta; pedido de teste nao sai dali).
 
 ### Busca do site e Google (dez/2026)
 - A busca (`buscar`, em `showroom.js`) aceita as palavras do cliente. `POR_EXTENSO` desfaz as abreviacoes da tabela da Cavaletti (Girat. = giratoria, s/ Braco = sem braco);
-  `CLIENTE_DIZ` liga palavras que o catalogo nao usa (escritorio, recepcao, balcao, rodinha) ao ambiente ou a categoria certa. Palavra nova entra ali.
+  `CLIENTE_DIZ` liga palavras que o catalogo nao usa (escritorio, recepcao, balcao, rodinha, cabeceira) ao ambiente, a categoria ou a peca certa. Palavra nova entra ali.
 - O nome das categorias nos dados nao muda (links `&cat=`, admin e postagens dependem dele); o plural certo aparece so na tela (`NOME_CAT`).
 - Cada pagina informa ao Google o proprio endereco (`paraOGoogle`): nunca por um `canonical` fixo em `produto.html` ou `catalogo.html`, que servem centenas de paginas.
 
