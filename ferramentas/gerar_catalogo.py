@@ -253,9 +253,12 @@ def foto_do_catalogo(it, descs, mod):
     if not ds:
         return True
     toks = re.findall(r'[a-z]+|\d+l\b', norm(re.sub(r'\d{1,2}\.?\d{3}', '', it['codigo'])).replace('modelo', ''))
+    texto = norm(' / '.join(x for x in (it.get('descricao'), it.get('observacao')) if x))
 
     def tem(t, d):
         w = set(re.findall(r'[a-z0-9]+', d))
+        if t in ('u', 'ue') and 'prancheta escamoteavel' in texto:      # 36.074 UE e 4.005 U: a tabela escreve "c/ Prancheta Escamoteável" na Duo e "UE ... Pran. Melamínico" na Start
+            return 'ue' in w or 'escamoteavel' in w
         if t in w or t + 'i' in w:                       # Z da Cavaletti = ZI no catálogo (braço integrado)
             return True
         m = re.fullmatch(r'(\d)l', t)
@@ -264,7 +267,6 @@ def foto_do_catalogo(it, descs, mod):
         return {'ac': 'apoio de cabeca', 'rod': 'rod', 'in': 'intern', 'ex': 'extern'}.get(t, '\0') in d
     if toks and not any(all(tem(t, d) for t in toks) for d in ds):
         return False
-    texto = norm(' / '.join(x for x in (it.get('descricao'), it.get('observacao')) if x))
     for parte in re.split(r'[/·|]', texto):
         if re.search(r'opcion|opcao|opção', parte):
             continue

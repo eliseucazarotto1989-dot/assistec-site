@@ -165,13 +165,13 @@ window.Monte = (() => {
         function pinta(C, f, sel) {
             const n = C.w * C.h, img = new ImageData(C.w, C.h), d = img.data, R = new Float32Array(C.E);
             f.p.forEach((P, j) => {
-                const tabela = v => {
-                    const h = !v && outroTom(P) ? S.tom[P.k] : null; if (mesma(f, P.k, v)) v = null;
-                    const T = lin(v ? tomDe(P.k, v) : h || P.t0), t = [0, 1, 2].map(() => new Float32Array(256));
+                const tabela = (v, x) => {
+                    const h = x || !v && outroTom(P); if (mesma(f, P.k, v)) v = null;
+                    const T = v ? lin(tomDe(P.k, v)) : x ? lin(x) : h ? tomDeAntes(P, f) : lin(P.t0), t = [0, 1, 2].map(() => new Float32Array(256));
                     for (let x = 0; x < 256; x++) { let q = x / 255; q = q * q * P.mx; if (!v && !h) q = Math.pow(q * P.n1, 1 / P.g); for (let c = 0; c < 3; c++) t[c][x] = P.k === 'm' ? q * T[c] : ombro(q * T[c]); }
                     return t;
                 };
-                const W = C.W[j], a = tabela(sel[P.k]), b = P.k === 't' && C.S && sel.t2 ? tabela(sel.t2) : null;
+                const W = C.W[j], x2 = P.k === 't' && C.S ? tom2(f, sel) : null, a = tabela(sel[P.k]), b = P.k === 't' && C.S && sel.t2 ? tabela(sel.t2) : x2 ? tabela(null, x2) : null;
                 for (let i = 0, q = 0; i < n; i++, q += 3) {
                     const v = W[i]; if (!v) continue;
                     const s = b ? C.S[i] / 255 : 0;
@@ -187,8 +187,16 @@ window.Monte = (() => {
             return img;
         }
         let vez = 0, pronta = null;                                                     // pronta: as camadas da foto que está na tela
-        const outroTom = P => !!(S.tom && S.tom[P.k] && S.tom[P.k] !== P.t0);
-        function mudou(f, sel) { return f.p.some(x => sel[x.k] ? !mesma(f, x.k, sel[x.k]) : outroTom(x)) || !!(sel.t2 && f.enc && !mesma(f, 't', sel.t2)); }
+        // S.tom: a cor da foto de antes, quando a foto muda e o cliente não escolheu cor. Passa a cor média da parte como ela aparece (t, o tom de base, vezes l, a luz média), e não só o tom de base:
+        // cada foto tem a sua luz, e a cadeira clareava ou escurecia na troca. A luz vem medida na foto oficial (P.lm: no tom de base, e em outra cor); nas montagens vale a da foto de onde elas saíram,
+        // para o tom não mudar quando entra um braço, uma base ou o apoio de cabeça.
+        const outroTom = P => !!(S.tom && S.tom[P.k] && S.tom[P.k].t !== P.t0);
+        function luz(f, k) { const de = origem(FOTOS.indexOf(f)), x = FOTOS.find((y, i) => !y.cena && y.p && origem(i) === de), P = x && x.p.find(P => P.k === k); return P && P.lm || [1, 1]; }
+        function tomDeAntes(P, f) { const a = S.tom[P.k], k = a.l / luz(f, P.k)[1]; return lin(a.t).map(c => c * k); }
+        // A concha de fora quando ninguém escolheu a cor dela. A Duo com prancheta foi fotografada em duas cores (f.t2 = a cor de fora): a concha fica como na foto, a não ser que a versão seja de uma cor só
+        // ou que a cor do estofado já esteja escolhida. null: a concha acompanha o lado de dentro.
+        function tom2(f, sel) { const P = parte('t'), se = f.enc && P.dois.se; return !se || sel.t2 || (se.u || []).includes(val[se.f]) || sel.t && !temDuas(P) ? null : (S.tom ? S.tom.t2 : f.t2) || null; }
+        function mudou(f, sel) { return f.p.some(x => sel[x.k] ? !mesma(f, x.k, sel[x.k]) : outroTom(x)) || !!(sel.t2 && f.enc && !mesma(f, 't', sel.t2)) || !sel.t2 && tom2(f, sel) !== (f.t2 || null); }
         function desenha() {
             const f = foto(), meu = ++vez; if (!f) return;
             quadro.classList.toggle('limpa', S.orig);
@@ -221,7 +229,7 @@ window.Monte = (() => {
         }
         function mostraFoto(i) { if (FOTOS[i]) { S.br = S.ba = S.ca = false; S.tom = S.vi = null; trocaFoto(i); tudo(); } }
         // o braço mudou e a foto que o mostra é outra: assento e encosto continuam na cor que estava na tela
-        function guardaTom(i) { const f = foto(); if ((trocas.length || trocasB.length || CB || GCP) && !S.tom && f && f.p && FOTOS[i].p && origem(i) !== origem(S.foto)) S.tom = Object.fromEntries(f.p.filter(P => P.k !== 'e').map(P => [P.k, P.t0])); }
+        function guardaTom(i) { const f = foto(); if ((trocas.length || trocasB.length || CB || GCP) && !S.tom && f && f.p && FOTOS[i].p && origem(i) !== origem(S.foto)) S.tom = Object.fromEntries(f.p.filter(P => P.k !== 'e').map(P => [P.k, { t: P.t0, l: luz(f, P.k)[0] }]).concat(f.t2 ? [['t2', f.t2]] : [])); }
         function trocaFoto(i) {
             S.foto = i; S.orig = false; const f = FOTOS[i], tem = !!f.p;
             cv.hidden = !tem; inteira.hidden = tem; if (!tem) { inteira.onerror = f.ct ? () => { inteira.onerror = null; inteira.src = p.fotos[i].src; } : null; inteira.src = f.ct ? `${PASTA}foto/${f.ct}_foto.webp` : p.fotos[i].src; inteira.alt = p.name; }      // ct: a foto oficial cortada rente, para a cadeira ficar do tamanho das outras
@@ -231,7 +239,7 @@ window.Monte = (() => {
         function poeLegenda() { const f = foto(); if (!f) return; legenda.textContent = f.cena || remendos(f).length ? 'Montagem com fotos oficiais da Cavaletti.' : p.fotos[S.foto].legenda || ''; if (f.nt || !f.p) legenda.append(el('span', 'mt-nt', f.nt || 'Nesta foto as cores não mudam.')); }
         // cada parte que troca de cor tem um número na foto, igual ao da lista. Com assento de uma cor e encosto de outra, cada metade ganha o seu nome.
         const metades = f => !!(f && f.enc && temDuas(parte('t')));
-        const rotulos = f => { const o = outraCab(f) ? cz(f) : {}; return f.p.flatMap(P => P.k === 't' && metades(f) ? [0, 1].map(d => ({ k: 't', q: 't' + d, d, n: maius(d ? parte('t').dois.b : parte('t').dois.a), l: f.enc.l[d], a: f.enc.a[d], c: (o.enc || f.enc.c)[d] })) : [{ ...P, c: (o.p || {})[P.k] ?? P.c, q: P.k }]).concat(naFoto(f) ? [{ k: 'braco', q: 'braco', n: 'Braço', l: 'R', a: [pontoB(f)], c: contornoB(f), vazio: !comPonto(f) }] : [], temBase(f) ? [{ k: 'base', q: 'base', n: 'Base', l: 'R', a: [desenhoBase(f).a], c: desenhoBase(f).c }] : [], temCab(f) ? [{ k: 'cab', q: 'cab', n: 'Apoio de cabeça', l: 'L', a: [cz(f).a], c: cabEm(f) ? cz(f).c : cz(f).g, vazio: !cabEm(f) }] : []); };      // vazio: a foto está sem braço, e não há o que apontar; ou sem o apoio, e o contorno (g) é de onde ele entra
+        const rotulos = f => { const o = outraCab(f) ? cz(f) : {}; return f.p.flatMap(P => P.k === 't' && metades(f) ? [0, 1].map(d => ({ k: 't', q: 't' + d, d, n: maius(d ? parte('t').dois.b : parte('t').dois.a), l: f.enc.l[d], a: f.enc.a[d], c: (o.enc || f.enc.c)[d] })) : [{ ...P, c: (o.p || {})[P.k] ?? P.c, q: P.k }]).concat(naFoto(f) ? [{ k: 'braco', q: 'braco', n: PB ? 'Prancheta' : 'Braço', l: 'R', a: [pontoB(f)], c: contornoB(f), vazio: !comPonto(f) }] : [], temBase(f) ? [{ k: 'base', q: 'base', n: 'Base', l: 'R', a: [desenhoBase(f).a], c: desenhoBase(f).c }] : [], temCab(f) ? [{ k: 'cab', q: 'cab', n: 'Apoio de cabeça', l: 'L', a: [cz(f).a], c: cabEm(f) ? cz(f).c : cz(f).g, vazio: !cabEm(f) }] : []); };      // vazio: a foto está sem braço, e não há o que apontar; ou sem o apoio, e o contorno (g) é de onde ele entra
         const ativo = k => k === 't' && rotMeias ? 't' + S.meia : k;
         let tb, ate = 0, rot = [], rotMeias = false, rotBase = null, rotCab = null, foco = null;
         function nomes(f) {
@@ -240,7 +248,7 @@ window.Monte = (() => {
             marca.setAttribute('viewBox', `0 0 ${f.w} ${f.h}`); marca.append(sv('path', 'veu'), sv('path', 'bb'), sv('path', 'ba'));
             const andar = k => k === 'cab' ? rotCab ? 4 : -1 : k === 'e' ? 0 : k === 'braco' ? 3 : k === 'base' ? 2 : 1;      // sem o apoio, o lugar dele fica por baixo das partes que mudam de cor
             [...rot].sort((a, b) => andar(a.k) - andar(b.k)).forEach(P => {
-                if (!P.c) return; const br = P.k === 'braco', ba = P.k === 'base', ca = P.k === 'cab', c = sv('path', 'pt' + (P.k === 'e' ? ' fino' : br ? ' braco' : ba ? ' base' : ca ? ' apoio' + (P.vazio ? ' vazio' : '') : ''), { d: P.c, 'fill-rule': 'evenodd', 'data-k': P.k }), t = sv('title'); t.textContent = ca ? fazCab(f) : ba ? 'Trocar a base' : !br ? 'Trocar a cor: ' + P.n : trocas.length ? 'Trocar o tipo de braço' : 'Ver como é o braço'; c.append(t);
+                if (!P.c) return; const br = P.k === 'braco', ba = P.k === 'base', ca = P.k === 'cab', c = sv('path', 'pt' + (P.k === 'e' ? ' fino' : br ? ' braco' : ba ? ' base' : ca ? ' apoio' + (P.vazio ? ' vazio' : '') : ''), { d: P.c, 'fill-rule': 'evenodd', 'data-k': P.k }), t = sv('title'); t.textContent = ca ? fazCab(f) : ba ? 'Trocar a base' : !br ? 'Trocar a cor: ' + P.n : fazB(f); c.append(t);
                 c.addEventListener('click', () => ca ? trocaCab() : ba ? trocaBase() : !br ? foca(P.k, true, P.d) : trocas.length ? trocaBraco() : piscaBalao());
                 c.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !(ate > performance.now())) acende([P.q], false, 0); });
                 c.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !(ate > performance.now())) apaga(); });
@@ -337,18 +345,30 @@ window.Monte = (() => {
         function poeNoLugar(dentro) { const onde = dentro ? quadro : gal; if (balao.parentNode !== onde) { if (dentro) quadro.append(balao); else fixo.after(balao); } if (!dentro) balao.style.width = ''; balao.classList.toggle('na-foto', dentro); }
         const pedeCa = (x, e) => Math.max(0, Math.ceil(126 - x * e));                   // o nome do apoio de cabeça em duas linhas, com a folga, menos o vazio que já existe ao lado dele na foto
         // O lugar é um só para todos os braços da mesma foto: a conta usa o maior balão e a montagem mais larga, e a cadeira não se mexe quando o braço troca.
+        // Quando a troca muda também a foto oficial (a prancheta da Duo, por exemplo), a conta vale para as duas fotos (irmas), se elas têm o mesmo formato: sem isto a cadeira pulava.
+        function irmas(f) {
+            const L = [S.foto], forma = x => Math.log(x.w / x.h);
+            trocas.forEach(j => { if (FOTOS.some((x, i) => noBraco(x) === j && L.some(q => origem(q) === origem(i)))) return; const i = FOTOS.findIndex(x => noBraco(x) === j && naFoto(x) && Math.abs(forma(x) - forma(f)) < .05); if (i >= 0) L.push(i); });
+            return L;
+        }
         function cabe(f, Q, canto) {
-            const cw = cv.clientWidth, ch = cv.clientHeight, x0 = cv.offsetLeft, y0 = cv.offsetTop, esq = e => canto != null ? pedeCa(canto, e) : quadro.classList.contains('lL') ? 112 : 0, pb = parseFloat(getComputedStyle(quadro).paddingBottom), alt = {}, de = origem(S.foto), bd = [];
-            FOTOS.forEach((x, i) => { if (origem(i) === de) beiras(x).forEach((v, y) => { bd[y] = Math.max(bd[y] || 0, v); }); });
+            const cw = cv.clientWidth, ch = cv.clientHeight, esq = e => canto != null ? pedeCa(canto, e) : quadro.classList.contains('lL') ? 112 : 0, [pl, pt, pr, pb] = ['Left', 'Top', 'Right', 'Bottom'].map(l => parseFloat(getComputedStyle(quadro)['padding' + l])), alt = {};
+            const G = irmas(f).map(i => {                                                // o tamanho e o lugar de cada foto antes de andar: no meio do quadro, sem passar do próprio tamanho (igual ao monte.css); a primeira é a que está na tela
+                const x = FOTOS[i], z = Math.min(1, (Q[0] - pl - pr) / x.w, (Q[1] - pt - pb) / x.h), w = x.w * z, h = x.h * z, bd = [];
+                FOTOS.forEach((y, q) => { if (origem(q) === origem(i)) beiras(y).forEach((v, k) => { bd[k] = Math.max(bd[k] || 0, v); }); }); return { z, w, h, x0: pl + (Q[0] - pl - pr - w) / 2, y0: pt + (Q[1] - pt - pb - h) / 2, bd };
+            });
             const teste = [balao.cloneNode(true)].concat(bracoDaVez() ? corpo(bracoDaVez()) : [], trocas.map(j => corpo(explica({ ...OB[j], f: figura(OB[j]) }, mostraria(j)))), temBase(f) ? trocasB.map(e => corpoBase(contaBase(e, true))) : [], temCab(f) ? [corpoCab(true), corpoCab(false)] : []);
             const pe = rot.reduce((s, P, j) => { const b = etqs.children[j]; if (P.l !== 'R' || P.k === 'braco' || !b) return s; b.style.maxWidth = '140px'; return s + b.offsetHeight + 6; }, 8);      // os nomes da direita ficam embaixo do balão
             const altura = w => { if (!alt[w]) { prova.style.width = w + 'px'; alt[w] = Math.max(...teste.map(t => { prova.textContent = ''; prova.append(...[...t.childNodes].map(x => x.cloneNode(true))); return prova.offsetHeight; })) + 10; } return alt[w]; };
             let m = null, nota = 1e9;
             for (const sc of [1, .95, .9, .85]) for (const w of [250, 230, 212, 196, 180, 270, 290, 310]) for (const dy of [0, .5, 1]) {
-                const H = altura(w); if (H + pe > Q[1]) continue;
-                const e = cw * sc / f.w, cx = x0 + cw * (1 - sc) / 2, alto = y0 + ch * (1 - sc) / 2, desce = Math.max(0, Q[1] - pb - ch * sc - alto) * dy, cy = alto + desce; let d = 0;
-                for (let y = Math.max(0, Math.floor(-cy / e / 16)); y < Math.min(bd.length, (H - cy) / e / 16); y++) d = Math.max(d, bd[y]);
-                const anda = d ? Math.max(0, cx + d * e + 12 - (Q[0] - w)) : 0; if (anda > Math.max(0, cx - esq(e))) continue;        // quanto a foto precisa andar para a esquerda
+                const H = altura(w); if (H + pe > Q[1]) continue; let anda = 0, pode = 1e9, desce = null;      // anda: quanto a foto precisa ir para a esquerda; pode: quanto há de espaço ali
+                G.forEach(g => {
+                    const e = g.z * sc, cx = g.x0 + g.w * (1 - sc) / 2, alto = g.y0 + g.h * (1 - sc) / 2, baixa = Math.max(0, Q[1] - pb - g.h * sc - alto) * dy, cy = alto + baixa; let d = 0;
+                    for (let y = Math.max(0, Math.floor(-cy / e / 16)); y < Math.min(g.bd.length, (H - cy) / e / 16); y++) d = Math.max(d, g.bd[y]);
+                    if (d) anda = Math.max(anda, cx + d * e + 12 - (Q[0] - w)); pode = Math.min(pode, Math.max(0, cx - esq(e))); if (desce == null) desce = baixa;
+                });
+                if (anda > pode) continue;
                 const n = anda + Math.abs(250 - w) / 2 + (1 - sc) * 700 + desce * .4; if (n < nota) { nota = n; m = { sc, w, desce, anda }; }
             }
             prova.textContent = ''; if (!m) { poeNoLugar(false); return; }
@@ -464,17 +484,20 @@ window.Monte = (() => {
             const z = bz(x), qb = z && querBase(x), mb = z ? !qb || qb === z.k || !!z.o[qb] : null; if (mb === false && NBA < 0) r.push('b');      // mb: a foto mostra a base escolhida (a dela ou a montagem)
             return r.concat(FAC.flatMap((F, f) => {
                 if (f === NBA && mb != null) return mb ? [] : [f];
+                if (pinta2(x, f)) return comDuas(x) === temDuas(parte('t')) ? [] : [f];
                 if (EST && f === EST.f && qb && mb && BS.s) return [];                    // nesta cadeira a estrutura é só a base e a coluna
                 const a = f === NCA && cz(x) ? cz(x).b ? null : CB.s[cz(x).k ? 0 : 1] : f === NB && noBraco(x) >= 0 ? noBraco(x) : t[F.k]; if (x.pr && f === NB && val[f] != null && !PRAN.includes(F.o[val[f]].b)) return [f]; if (a == null || val[f] == null || a === val[f]) return [];      // o apoio de cabeça: a foto mostra dos dois jeitos
                 if (EST && f === EST.f) { const e = estrutura(); if (e != null && EST.o[e].c && (FOTOS[i].p || []).some(x => x.k === 'e')) return []; }
-                if (x.enc && S.cor.t2 && parte('t').dois.se && f === parte('t').dois.se.f && temDuas(parte('t'))) return [];
                 return [f];
             }));
         }
+        // a foto x serve para a versão de uma cor e para a de duas (Duo): quem decide são as cores, e não a foto
+        function pinta2(x, f) { const se = x.enc && parte('t').dois.se; return !!se && f === se.f && val[f] != null && (se.o.includes(val[f]) || (se.u || []).includes(val[f])); }
+        function comDuas(x) { const s = paraPintar(); return !!(s.t2 || tom2(x, s)); }                // a foto x aparece agora em duas cores
         const pesa = d => d.reduce((s, q) => s + (typeof q === 'string' ? 12 : FAC[q].k === 'mec' ? 6 : 10), 0);      // o mecanismo quase não aparece na foto: a base e a cor pesam mais
         // troca de foto só quando a de agora não mostra o que acabou de ser escolhido e outra mostra
         function melhorFoto(fs) {
-            const erra = i => { const d = difere(i); return fs.filter(f => d.includes(f)).length; };
+            const erra = i => { const d = difere(i); return fs.filter(f => d.includes(f) && !pinta2(FOTOS[i], f)).length; };
             if (!FOTOS.length || !erra(S.foto)) return;
             const pts = FOTOS.map((x, i) => { const d = difere(i), t = x.tag || {}; return erra(i) * 100 + pesa(d) - FAC.filter((F, g) => t[F.k] != null && t[F.k] === val[g]).length + (x.p ? 0 : 3) + (origem(i) === origem(S.foto) ? 0 : D.braco ? 2 : 0) + pesaCapa(i) + (GCP ? mudaria(x) : 0) + Math.abs(i - S.foto) / 100; });
             const m = pts.indexOf(Math.min(...pts)); if (m !== S.foto && erra(m) < erra(S.foto)) { if (GCP) lembra(); guardaTom(m); trocaFoto(m); }
@@ -524,14 +547,16 @@ window.Monte = (() => {
 
         // ---------- braços: o balão que explica cada um, e a troca do tipo ----------
         // As explicações vêm em D.bx (ferramentas/textos.py). A foto troca de braço quando há foto ou montagem (monte/braco/) daquele tipo; quando não há, o balão mostra a foto da peça e diz qual braço aparece na foto grande.
-        const NB = facDe('braco'), OB = NB >= 0 ? FAC[NB].o : [], BX = D.bx || {}, auB = (D.au || []).findIndex(a => a.k === 'braco'), FXB = (D.fixo || []).find(x => x.k === 'braco');
+        // PB: na Duo a prancheta faz o papel do braço (D.pb): a cadeira não tem braço, e é a prancheta que entra e sai da foto.
+        const PB = !!D.pb, NB = facDe(PB ? 'pran' : 'braco'), OB = NB >= 0 ? FAC[NB].o : [], BX = D.bx || {}, auB = (D.au || []).findIndex(a => a.k === 'braco'), FXB = (D.fixo || []).find(x => x.k === 'braco');
         const MOV = { sobe: ['Sobe e desce', 'M12 3v18M7.5 7.5 12 3l4.5 4.5M7.5 16.5 12 21l4.5-4.5'], frente: ['Vai para frente e para trás', 'M3 12h18M7.5 7.5 3 12l4.5 4.5M16.5 7.5 21 12l-4.5 4.5'], gira: ['Gira', 'M19.5 13a7.5 7.5 0 1 1-2.3-6.2M17.5 2.5V7H13'], lados: ['Vai para os lados', 'M12 4v16M9 12H2M5 9l-3 3 3 3M15 12h7M19 9l3 3-3 3'], fixo: ['Fixo', 'M7.5 11V8a4.5 4.5 0 0 1 9 0v3M5.5 11h13v9h-13z'], reg: ['Regulável', 'M4 8h8M18 8h2M4 16h2M12 16h8M15 5v6M9 13v6'], apoia: ['Apoia o pescoço', 'M14 8a4 4 0 1 1-8 0a4 4 0 0 1 8 0zM19 3.5v10M3.5 21c0-3.6 2.4-5.5 6.5-5.5s6.5 1.9 6.5 5.5'] };
-        const ORDEM_B = ['pp', 'pu', 'sl', 'pp_rl', 'pu_rl', 'sl_rl', 'mc', 'tc', 'd3', 'd3_c4', 'd4', 'd4ca', 'id', 'inc', 'fixo', 'z', 'z_i', 'loop', 'loop_i', 'am', 'integ', 'go', 'ue', 'p360', 'fixa', 'remov', 'escam', 'sem'], PRAN = ['ue', 'p360', 'fixa', 'remov', 'escam'];
+        const ORDEM_B = ['pp', 'pu', 'sl', 'pp_rl', 'pu_rl', 'sl_rl', 'mc', 'tc', 'd3', 'd3_c4', 'd4', 'd4ca', 'id', 'inc', 'fixo', 'z', 'z_i', 'loop', 'loop_i', 'am', 'integ', 'go', 'ue', 'p360', 'fixa', 'remov', 'escam', 'sem', 'sp'], PRAN = ['ue', 'p360', 'fixa', 'remov', 'escam'];
         const trocas = OB.map((_, j) => j).filter(j => !PRAN.includes(OB[j].b) || FOTOS.some(f => f.b && f.b.k === OB[j].b)).sort((a, b) => ORDEM_B.indexOf(OB[a].b) - ORDEM_B.indexOf(OB[b].b)); if (trocas.length < 2) trocas.length = 0;
         const comPonto = f => !!(f && f.p && f.b && f.b.p && f.w < f.h * .95), contornoB = f => f.br || D.braco && D.braco.br[f.i] || '', noBraco = f => f && f.b ? OB.findIndex(o => o.b === f.b.k) : -1, origem = i => FOTOS[i].cena ? FOTOS[i].de : FOTOS[i].u ?? FOTOS[i].i ?? 'f' + i;     // montagens e fotos repetidas em outra cor são da mesma foto de origem
-        // sem braço na foto, vale o lugar do braço das outras montagens dela: o balão, o botão e a cadeira ficam onde estavam
-        const pontoB = f => { if (!f || !f.p || !f.b || f.w >= f.h * .95) return null; if (f.b.p || !D.braco || !D.braco.cenas.length) return f.b.p || null; const de = origem(FOTOS.indexOf(f)), x = FOTOS.find((x, i) => x.b && x.b.p && origem(i) === de); return x ? x.b.p : null; }, naFoto = f => !!pontoB(f);
+        // sem braço na foto, vale o lugar do braço das outras montagens dela (ou o lugar marcado nela, v): o balão, o botão e a cadeira ficam onde estavam
+        const pontoB = f => { if (!f || !f.p || !f.b || f.w >= f.h * .95) return null; if (f.b.p || f.b.v || !D.braco || !D.braco.cenas.length) return f.b.p || f.b.v || null; const de = origem(FOTOS.indexOf(f)), x = FOTOS.find((x, i) => x.b && x.b.p && origem(i) === de); return x ? x.b.p : null; }, naFoto = f => !!pontoB(f);
         const curtoB = o => BX[o.b] && BX[o.b].n || o.t.replace(/^Braço /, '');
+        const fazB = f => PB ? (comPonto(f) ? 'Tirar' : 'Pôr') + ' a prancheta' : trocas.length ? 'Trocar o tipo de braço' : 'Ver como é o braço', riscoB = f => !PB ? trocas.length ? 'M4 9h13l-4-4M20 15H7l4 4' : 'M12 11v6M12 7v.5' : comPonto(f) ? 'M5 12h14' : 'M12 5v14M5 12h14';
         const desenho = d => { const g = sv('svg', '', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }); g.append(sv('path', '', { d })); return g; };
         const movimentos = (b, curto) => { const u = el('ul', 'mt-mov' + (curto ? ' curto' : '')); (BX[b] ? BX[b].f : []).forEach(([m, t, c]) => { const l = el('li'); l.append(desenho(MOV[m][1]), el('span', '', curto ? c || MOV[m][0] : t)); u.append(l); }); return u; };
         const bracoAgora = () => val[NB] ?? (noBraco(foto()) >= 0 ? noBraco(foto()) : null);
@@ -549,13 +574,13 @@ window.Monte = (() => {
         // junta o aviso de quando a foto mostra outro braço (v: o que ela mostra); aí a foto da peça entra no balão
         function explica(x, v) {
             const oficial = v && (v.n || (OB.concat(auB >= 0 ? D.au[auB].o : [], FXB ? [FXB] : []).find(o => o.b === v.k) || {}).t), outro = v && v.k !== x.b;
-            return { ...x, f: !v || outro ? x.f : null, nota: v && v.fora ? 'Ele aparece na foto, mas não está na descrição oficial desta cadeira. A Assistec confirma.' : (x.ac ? 'Acessório, no lugar do braço da cadeira. ' : '') + (!outro ? '' : v.k === 'sem' ? 'Nesta foto a cadeira está sem braço.' : /^(c\/|Com )/.test(oficial) ? 'Nesta foto a cadeira está com braço.' : PRAN.includes(v.k) ? 'Nesta foto aparece a prancheta.' : `Nesta foto aparece o ${oficial.replace(/^Braço i/, 'braço i')}.`) };
+            return { ...x, f: !v || outro ? x.f : null, nota: v && v.fora ? 'Ele aparece na foto, mas não está na descrição oficial desta cadeira. A Assistec confirma.' : (x.ac ? 'Acessório, no lugar do braço da cadeira. ' : '') + (!outro ? '' : v.k === 'sem' ? 'Nesta foto a cadeira está sem braço.' : v.k === 'sp' ? 'Nesta foto a cadeira está sem a prancheta.' : /^(c\/|Com )/.test(oficial) ? 'Nesta foto a cadeira está com braço.' : PRAN.includes(v.k) ? 'Nesta foto aparece a prancheta.' : `Nesta foto aparece o ${oficial.replace(/^Braço i/, 'braço i')}.`) };
         }
         const oficial = i => FOTOS[i].cena ? D.fotos.findIndex(x => x.i === FOTOS[i].de) : i;     // a foto da Cavaletti de onde a montagem saiu
-        const mostraria = j => { const de = origem(S.foto), x = FOTOS.find((x, i) => origem(i) === de && noBraco(x) === j); return (x || FOTOS[oficial(S.foto)]).b; };      // o braço que a foto vai mostrar se este for o escolhido
+        const mostraria = j => { const de = origem(S.foto), x = FOTOS.find((x, i) => origem(i) === de && noBraco(x) === j) || FOTOS.find(x => x.p && noBraco(x) === j); return (x || FOTOS[oficial(S.foto)]).b; };      // o braço que a foto vai mostrar se este for o escolhido: nesta foto ou na outra foto oficial que aparece no lugar dela
         function nomeBraco(f) {                                                          // no celular e no tablet: a bolinha ao lado do braço
-            const vazio = !comPonto(f), cx = el('div', 'mt-etq braco R' + (vazio ? ' sembr' : '')), b = bot('cab', () => trocas.length ? trocaBraco() : piscaBalao()), n = el('b', 'mt-num'), t = el('span', '', vazio ? 'Pôr braço' : 'Braço'); cx.dataset.nome = 'braco';
-            n.append(desenho(trocas.length ? 'M4 9h13l-4-4M20 15H7l4 4' : 'M12 11v6M12 7v.5')); b.append(n, t); b.setAttribute('aria-label', trocas.length ? 'Trocar o tipo de braço' : 'Ver como é o braço'); cx.append(b); return cx;
+            const vazio = !comPonto(f), cx = el('div', 'mt-etq braco R' + (vazio ? ' sembr' : '')), b = bot('cab', () => trocas.length ? trocaBraco() : piscaBalao()), n = el('b', 'mt-num'), t = el('span', '', PB ? vazio ? 'Pôr prancheta' : 'Prancheta' : vazio ? 'Pôr braço' : 'Braço'); cx.dataset.nome = 'braco';
+            n.append(desenho(riscoB(f))); b.append(n, t); b.setAttribute('aria-label', fazB(f)); cx.append(b); return cx;
         }
         const piscaBalao = () => { mostra(balao); balao.classList.remove('pisca'); void balao.offsetWidth; balao.classList.add('pisca'); };
         // o texto do balão: o nome, como é, o que faz e a observação
@@ -567,7 +592,7 @@ window.Monte = (() => {
         }
         function corpo(x) {
             const cx = el('div'); cx.append(conta(x));
-            if (trocas.length) { const u = el('div', 'ops'); if (largo.matches) u.append(...tiposDeBraco()); else { const b = bot('mt-bt', () => trocaBraco()); b.append(desenho('M4 9h13l-4-4M20 15H7l4 4'), 'Trocar o braço'); u.append(b); } cx.append(u); }
+            if (trocas.length) { const u = el('div', 'ops'); if (largo.matches) u.append(...tiposDeBraco()); else { const b = bot('mt-bt', () => trocaBraco()); b.append(desenho(riscoB(foto())), PB ? fazB(foto()) : 'Trocar o braço'); u.append(b); } cx.append(u); }
             return cx;
         }
         function poeBalao() {
@@ -675,7 +700,7 @@ window.Monte = (() => {
             voltaAoBraco(cx); return cx;
         }
         // o caminho de volta para o balão do braço (ou da base, quando a cadeira não tem o que dizer do braço)
-        function voltaAoBraco(cx) { const b = bracoDaVez() ? 'braco' : S.fala === 'cab' && temBase(foto()) ? 'base' : ''; if (b) cx.append(bot('mt-link volta', () => { S.fala = b; S.ba = S.ca = false; barra(); marcaAtiva(); poeBalao(); }, b === 'base' ? 'Ver a base' : 'Ver o braço')); }
+        function voltaAoBraco(cx) { const b = bracoDaVez() ? 'braco' : S.fala === 'cab' && temBase(foto()) ? 'base' : ''; if (b) cx.append(bot('mt-link volta', () => { S.fala = b; S.ba = S.ca = false; barra(); marcaAtiva(); poeBalao(); }, b === 'base' ? 'Ver a base' : PB ? 'Ver a prancheta' : 'Ver o braço')); }
         // por que este acessório não entra: só quando nem trocando a base ou a cor dá certo
         function impede(e) { for (const c in e.o.nao || {}) { const v = valorDe(c); if (v != null && e.o.nao[c].includes(v)) return e.o.ob || 'Não serve nesta configuração.'; } for (const c in e.o.se || {}) if (facDe(c) < 0) { const v = valorDe(c); if (v != null && !e.o.se[c].includes(v)) return e.o.ob || 'Não serve nesta configuração.'; } return ''; }
         // o acessório só serve em algumas bases ou cores: se a de agora não é uma delas, a página põe uma que serve e avisa
@@ -759,8 +784,8 @@ window.Monte = (() => {
         function listaCores() {
             refaz(secCores, cx => {
                 secCores.hidden = !PT.length; if (!PT.length) return;
-                const varias = PT.length > 1;
-                cx.append(el('h2', '', 'Cores'), el('p', 'mt-dica', semFoto ? 'Este modelo ainda não tem foto. Escolha pela amostra do material.' : !FOTOS.some(f => f.p) ? FOTOS.some(f => f.fk) ? 'Escolha a cor de cada parte. A foto troca sozinha quando existe foto daquela cor.' : 'As fotos deste modelo não mudam de cor. Escolha pela amostra do material.' : (varias ? 'Toque na parte da cadeira que você quer trocar, na foto ou aqui na lista.' + (D.braco && trocasB.length ? ' No braço e na base, o toque troca o tipo.' : D.braco ? ' No braço, o toque troca o tipo.' : trocasB.length ? ' Na base, o toque troca o tipo.' : '') : 'Toque numa cor para ver na foto.') + (FOTOS.some(temCab) ? ' No apoio de cabeça, o toque põe ou tira.' : '')));
+                const varias = PT.length > 1, tocaB = !PB && FOTOS.some(f => contornoB(f));      // tocaB: o braço aceita toque na foto (nas longarinas largas, só pelos botões)
+                cx.append(el('h2', '', 'Cores'), el('p', 'mt-dica', semFoto ? 'Este modelo ainda não tem foto. Escolha pela amostra do material.' : !FOTOS.some(f => f.p) ? FOTOS.some(f => f.fk) ? 'Escolha a cor de cada parte. A foto troca sozinha quando existe foto daquela cor.' : 'As fotos deste modelo não mudam de cor. Escolha pela amostra do material.' : (varias ? 'Toque na parte da cadeira que você quer trocar, na foto ou aqui na lista.' + (tocaB && trocasB.length ? ' No braço e na base, o toque troca o tipo.' : tocaB ? ' No braço, o toque troca o tipo.' : trocasB.length ? ' Na base, o toque troca o tipo.' : '') : 'Toque numa cor para ver na foto.') + (PB ? ' Na prancheta, o toque põe ou tira.' : '') + (FOTOS.some(temCab) ? ' No apoio de cabeça, o toque põe ou tira.' : '')));
                 PT.forEach((P, j) => {
                     const ab = !varias || P.k === S.foco, s = el('section', 'mt-parte ' + (ab ? 'aberta' : 'fechada')), h = el('h3'), cab = varias ? bot('mt-cab', () => foca(P.k, false, 0)) : el('div', 'mt-cab so'); s.id = 'mt_p_' + P.k;
                     const nm = el('span', 'nm', P.n), cr = el('span', 'cr'), ft = daFoto(P.k);
@@ -833,7 +858,7 @@ window.Monte = (() => {
                 const fixo = [...(D.fixo || []), ...(D.au || []).flatMap((a, j) => { const x = V && a.o[V[3][j]]; return x && x.t && a.k !== 'est' && a.k !== 'cor' ? [{ n: a.n, ...x }] : []; })];
                 secPecas.hidden = !perguntas.length && !fixo.length; if (secPecas.hidden) return;
                 cx.append(el('h2', '', 'Peças')); if (perguntas.length) cx.append(el('p', 'mt-dica', 'O nome é o da Cavaletti. Quando dá, a explicação vai embaixo.'));
-                const tag = foto() && foto().tag || {}, kb = bz(foto()) ? baseEm(foto()) : null, naFt = (F, f, j) => f === NCA && cz(foto()) ? CB.s[cabEm(foto()) ? 0 : 1] === j : f === NBA && kb ? !acBase() && (val[f] == null || val[f] === j) && olhares({ j }).includes(kb) : tag[F.k] === j; let avisou = false;
+                const tag = foto() && foto().tag || {}, kb = bz(foto()) ? baseEm(foto()) : null, se = parte('t') && parte('t').dois && parte('t').dois.se, naFt = (F, f, j) => f === NCA && cz(foto()) ? CB.s[cabEm(foto()) ? 0 : 1] === j : f === NBA && kb ? !acBase() && (val[f] == null || val[f] === j) && olhares({ j }).includes(kb) : foto() && foto().enc && se && f === se.f && [...se.o, ...(se.u || [])].includes(tag[F.k]) ? (comDuas(foto()) ? se.o : se.u || []).includes(j) : tag[F.k] === j; let avisou = false;
                 perguntas.forEach(f => {
                     const F = FAC[f], s = el('section', 'mt-passo'), h = el('h3', '', F.n), cartao = F.o.some(o => figura(o)), texto = !cartao && F.o.some(o => o.e || o.b), cxo = el('div', 'mt-ops' + (cartao ? ' cartoes' : texto ? ' linhas' : ' curtas')); s.id = 'mt_f_' + f; s.dataset.q = 'f:' + f;
                     h.append(el('span', '', val[f] == null ? 'Escolha uma opção' : S.esc[f] == null ? 'Só esta combina com o resto' : '')); s.append(h); recado(s, 'f:' + f);
@@ -917,7 +942,7 @@ window.Monte = (() => {
             if (S.ba) {                                                                 // no celular as bases ficam numa fileira só, que corre para o lado; a escolhida fica sempre à vista
                 const u = el('div', 'ops'); u.append(...tiposDeBase()); u.addEventListener('scroll', () => { correu = u.scrollLeft; }, { passive: true }); estado.append(el('b', '', 'Base'), u); if (S.baDiz) estado.append(el('p', '', S.baDiz));
                 const a = u.querySelector('[aria-pressed=true]'); u.scrollLeft = a ? Math.max(a.offsetLeft + a.offsetWidth + 64 - u.clientWidth, Math.min(a.offsetLeft - 40, correu)) : correu; return;
-            } if (S.br) { const u = el('div', 'ops'); u.append(...tiposDeBraco()); const o = OB[bracoAgora()]; estado.append(el('b', '', 'Braço'), u); if (o) estado.append(movimentos(o.b, true)); if (S.brDiz) estado.append(el('p', '', S.brDiz)); return; }
+            } if (S.br) { const u = el('div', 'ops'); u.append(...tiposDeBraco()); const o = OB[bracoAgora()]; estado.append(el('b', '', PB ? 'Prancheta' : 'Braço'), u); if (o) estado.append(movimentos(o.b, true)); if (S.brDiz) estado.append(el('p', '', S.brDiz)); return; }
             const P = parte(S.foco) || PT[0], d = temDuas(P), v = P.k === 'e' ? null : d && S.meia ? S.cor.t2 : S.cor[P.k], e = P.k === 'e' ? estrutura() : null;
             if (v && G[v.split('|')[0]].a) { const i = el('img'); i.src = `${PASTA}amostra/${G[v.split('|')[0]].a[v.split('|')[1]]}.jpg`; i.alt = ''; estado.append(i); } else estado.append(bola(v ? tomDe(P.k, v) : e != null ? EST.o[e].h : null));
             const t = el('p'), b = el('b'); if (PT.length > 1) b.append(numero(num(P.k))); b.append(d ? S.meia ? P.dois.b : P.dois.a : P.n); t.append(b, el('span', '', v ? nomeVal(v) : e != null ? nomeE(e) : 'Escolha a cor aqui embaixo')); estado.append(t);

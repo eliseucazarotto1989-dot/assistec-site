@@ -244,7 +244,7 @@ button.mt-cab:hover .nm { color: var(--azul); }
 @media (max-width: 860px) {
   .mt-marca .pt.braco { stroke-width: 22; }
   .mt-etq.braco .cab { min-width: 44px; }
-  .mt-etq.braco.sembr .cab { flex-direction: column; gap: 3px; } .mt-etq.braco.sembr .cab span { position: static; width: 44px; height: auto; overflow: visible; clip-path: none; font-size: 12px; line-height: 1.1; text-align: center; }
+  .mt-etq.braco.sembr .cab { flex-direction: column; gap: 3px; } .mt-etq.braco.sembr .cab span { position: static; width: 44px; min-width: min-content; height: auto; overflow: visible; clip-path: none; font-size: 12px; line-height: 1.1; text-align: center; }
   .mt-estado.braco .mt-tipo { font-size: 13px; padding: 3px 10px; }
   .mt-quadro.uma.combr { padding-right: 50px; } .mt-quadro.uma.comca { padding-left: 50px; } .mt-quadro.uma.combr .mt-etqs, .mt-quadro.uma.comca .mt-etqs { display: block; } .mt-quadro.uma .mt-etq:not(.braco):not(.base):not(.apoio) { display: none; }
   .mt-quadro.uma .ln[data-k=braco], .mt-quadro.uma .ln[data-k=base], .mt-quadro.uma .ln[data-k=cab] { display: inline; }

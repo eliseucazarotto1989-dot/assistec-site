@@ -2,7 +2,7 @@
  "meta": {
   "fonte": "Montador de Pedidos Cavaletti (catálogo oficial ajustado)",
   "montadorMd5": "dd3e458e189deb618d648385777f6c6e",
-  "geradoEm": "2026-12-31T18:43:34",
+  "geradoEm": "2027-01-01T19:03:56",
   "totalProducts": 244,
   "totalLines": 40,
   "soNoMontador": 182,
@@ -4003,6 +4003,10 @@
     {
      "src": "img/cavaletti/duo/2SPGU3M0krxxl8x24D9C.png",
      "legenda": "36.074 · Poltrona Interlocutor · Giratória / Base Piramidal / Em Politex Cinza Metal 402"
+    },
+    {
+     "src": "img/cavaletti/duo/xRzevsJLbgFmLHv8xeZo.png",
+     "legenda": "36.074 UE · Poltrona Interlocutor com Prancheta · Giratória / Base Piramidal / Prancheta Escamoteável / Em Liv Arenito 500"
     }
    ],
    "estruturas": [],
@@ -4196,6 +4200,10 @@
     {
      "src": "img/cavaletti/duo/L0J5VdGrBdyBCajQb5I7.png",
      "legenda": "36.174 · Poltrona Interlocutor · Base Pé Palito / Em Politex Cinza Metal 402"
+    },
+    {
+     "src": "img/cavaletti/duo/3bGLPjFzyJvZtPVygwo2.png",
+     "legenda": "36.174 UE · Poltrona Interlocutor com Prancheta · Base Pé Palito / Prancheta Escamoteável / Em Liv Arenito 500"
     }
    ],
    "estruturas": [],
@@ -13305,6 +13313,10 @@
     {
      "src": "img/cavaletti/start/rSYXGyScjbagynZuzai0.png",
      "legenda": "4.005 · Diretor Longarina · Braço Americano Duplo"
+    },
+    {
+     "src": "img/cavaletti/start/sWVRAeNNcfsz4wpP61G9.png",
+     "legenda": "4.005 U · Diretor Longarina · Braço Americano Duplo / Prancheta Escamoteável"
     }
    ],
    "estruturas": [
@@ -14173,6 +14185,10 @@
     {
      "src": "img/cavaletti/start/87hVW5PIhXsRZ31weTbO.png",
      "legenda": "4.110 · Executiva Longarina"
+    },
+    {
+     "src": "img/cavaletti/start/OFZMvpBnYEWrUgPTWrp7.png",
+     "legenda": "4.110 U · Executiva Longarina · Braço Americano Duplo / Prancheta Escamoteável"
     }
    ],
    "estruturas": [
