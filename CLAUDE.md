@@ -61,8 +61,12 @@ Na pagina de cada modelo o cliente monta a cadeira na foto: a cor de cada parte,
   Para desligar tudo de uma vez: tirar as chamadas do `monte.js` de `produto.html` e `projeto.html`, rodar `paginas_prontas.py` e publicar.
 - So aparece o que a tabela aceita para aquele modelo. Quando uma escolha obriga outra a mudar, a pagina muda e diz qual e por que.
 - Nome e codigo da Cavaletti nunca mudam; a explicacao simples vai ao lado (textos em `textos.py`, so com o que esta em material da Cavaletti).
-- As cores saem da propria foto oficial, e as trocas de braco, de base e de apoio de cabeca sao montagens de fotos oficiais, nada gerado por IA. Os avisos "cor ilustrativa" e "Montagem com fotos oficiais da Cavaletti" ficam sempre.
+- As cores saem da propria foto oficial, e as trocas de braco (da tabela e acessorio), de base e de apoio de cabeca sao montagens de fotos oficiais, nada gerado por IA. Os avisos "cor ilustrativa" e "Montagem com fotos oficiais da Cavaletti" ficam sempre.
 - Capa estofada (acessorio) no Velo 42.101 e nas Go 34.003, 34.006 e 34.020: a Cavaletti fotografou com e sem, e a escolha troca a foto oficial. Foto que mostra a capa sem ela ter sido escolhida avisa que e acessorio.
+- Outros bracos (acessorio): em 55 das 71 cadeiras que aceitam, a foto mostra o braco escolhido. Ele entra no lugar do braco da cadeira, que continua marcado nas pecas, porque e assim que a tabela cobra a troca.
+  Os pedacos ficam em `monte/outro/`, e o campo `ot` em `monte/m/` liga. Sem foto oficial: Style, Z e ID em couro (a pagina avisa) e as 14 cadeiras sem foto nenhuma.
+  No computador, as opcoes de braco dessas cadeiras ficam numa faixa embaixo da foto (`mt-faixa`); o balao so explica.
+  Acessorio que so serve com a estrutura preta ou cinza: a pagina troca a cor, avisa, e devolve a de antes quando ele sai.
 - Prancheta na Duo 36.074 e 36.174 e na Start 4.005 e 4.110: a Cavaletti fotografou com e sem, e a escolha troca a foto oficial.
   Na Duo ela faz o papel do braco na pagina (campo `pb` em `monte/m/`): por isso nenhum texto ali fala em braco.
 - As ferramentas, os recortes das fotos e os testes ficam so no computador da loja, em `prototipo/` (nao vai para o GitHub): ler o `prototipo/site-novo/LEIA-ME.txt` antes de mexer.

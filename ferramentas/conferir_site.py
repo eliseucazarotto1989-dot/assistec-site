@@ -70,6 +70,11 @@ def pagina_da_cadeira(site, md5):
             for foto, x in (ler(f'cab/{i}.json')['f'] if f'cab/{i}.json' in tem else {}).items():
                 if x.get('b'):
                     usa |= {f'cab/{foto}{fim}.webp' for fim in [''] + ['_' + k for k in x['m']]}
+        if d.get('ot'):                                          # outros braços (acessório) montados na foto
+            usa.add(f'outro/{i}.json')
+            for foto, x in (ler(f'outro/{i}.json')['f'] if f'outro/{i}.json' in tem else {}).items():
+                for k, r in x['r'].items():
+                    usa |= {f'outro/{foto}_{k}{fim}.webp' for fim in [''] + ['_' + m for m in r['m']] + ['_foto'] * r.get('f', 0)}
     if usa - tem:
         erros.append(f'faltam {len(usa - tem)} arquivos em monte/: ' + ', '.join(sorted(usa - tem)[:10]))
     if tem - usa:
